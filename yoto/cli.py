@@ -8,7 +8,7 @@ import urllib.request
 
 from . import api, audio, jobs, sources, store
 
-PORT = int(os.environ.get("YOTO_PORT", "8765"))
+PORT = int(os.environ.get("YOTO_PORT", "8790"))
 
 
 def clock(s):

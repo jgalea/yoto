@@ -26,7 +26,7 @@ yoto login
 ## Use
 
 ```bash
-yoto app                                  # the app, at http://127.0.0.1:8765
+yoto app                                  # the app, at http://127.0.0.1:8790
 yoto search peter rabbit
 yoto add <id from search> --tracks 1-3
 yoto add ~/Audiobooks/book.m4b
