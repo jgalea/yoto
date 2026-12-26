@@ -16,7 +16,7 @@ Needs `uv`, `ffmpeg`, and `whisper-cli` with a ggml model for cutting announceme
 uv sync
 ```
 
-Create a Public Client at [dashboard.yoto.dev](https://dashboard.yoto.dev) with the callback `http://127.0.0.1:8787/callback`, then:
+Create a Public Client at [dashboard.yoto.dev](https://dashboard.yoto.dev) with the callback `http://127.0.0.1:8787/callback` and these scopes ticked: `user:content:manage`, `family:library:view`, `family:devices:manage`, `family:devices:control` and `offline_access`. Yoto refuses the sign-in if one is missing. Then:
 
 ```bash
 yoto setup <client-id>
