@@ -47,7 +47,11 @@ class _HTTPSHandler(urllib.request.HTTPSHandler):
         return self.do_open(_HTTPS, req)
 
 
-_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _HTTPHandler, _HTTPSHandler)
+# Built by hand because build_opener adds ftp, file and data, which a redirect could reach unchecked.
+_opener = urllib.request.OpenerDirector()
+for _handler in (_HTTPHandler, _HTTPSHandler, urllib.request.HTTPRedirectHandler, urllib.request.HTTPDefaultErrorHandler,
+                 urllib.request.HTTPErrorProcessor, urllib.request.UnknownHandler):
+    _opener.add_handler(_handler())
 
 
 def open_public(url, timeout=30):

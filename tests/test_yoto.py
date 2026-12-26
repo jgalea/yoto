@@ -1,6 +1,7 @@
 import http.client
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -219,6 +220,34 @@ class Tests(unittest.TestCase):
                 sources.fetch(url)
         with self.assertRaises(api.YotoError):
             sources.fetch("file:///etc/hosts")
+
+    def test_redirect_cannot_leave_the_web(self):
+        reached = []
+        trap = socket.create_server(("127.0.0.1", 0))
+        trap.settimeout(3)
+        def wait():
+            try:
+                trap.accept()[0].close()
+                reached.append(True)
+            except OSError:
+                pass
+        threading.Thread(target=wait, daemon=True).start()
+        class Redirect(server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", f"ftp://127.0.0.1:{trap.getsockname()[1]}/x")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+        web = server.ThreadingHTTPServer(("127.0.0.1", 0), Redirect)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        with mock.patch.object(sources, "_public"), self.assertRaises(api.YotoError):
+            sources.open_public(f"http://127.0.0.1:{web.server_port}/", timeout=3)
+        time.sleep(0.2)
+        self.assertEqual(reached, [])
+        web.shutdown()
+        trap.close()
 
     def test_feed_cannot_name_a_local_cover(self):
         for cover, kept in (("/etc/hosts", None), ("embedded:/etc/hosts", None), ("https://example.com/a.jpg", "https://example.com/a.jpg")):
