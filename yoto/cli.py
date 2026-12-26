@@ -6,7 +6,7 @@ import sys
 import time
 import urllib.request
 
-from . import api, audio, jobs, sources, store
+from . import api, audio, jobs, live, sources, store
 
 PORT = int(os.environ.get("YOTO_PORT", "8790"))
 
@@ -97,6 +97,11 @@ def main(argv=None):
     c.add_argument("--night-volume", type=int, metavar="0-16")
     c.add_argument("--day-starts", metavar="HH:MM")
     c.add_argument("--night-starts", metavar="HH:MM")
+    c = add("shortcuts", "show or set what the right-hand button plays with no card in")
+    c.add_argument("mode", nargs="?", choices=["day", "night"])
+    c.add_argument("press", nargs="?", choices=api.PRESSES)
+    c.add_argument("playlist", nargs="?", help="a playlist, or daily or radio for Yoto's own")
+    c.add_argument("--player")
     for name, text, arg in (("play", "play a playlist on the player", "playlist"), ("volume", "set the volume, 0-100", "level"),
                             ("sleep", "stop after this many minutes, 0 to cancel", "minutes")):
         c = add(name, text)
@@ -209,12 +214,24 @@ def run(a):
             if value:
                 changes[key] = value
         full = api.update_device(d["deviceId"], changes) if changes else api.device(d["deviceId"])
-        cfg, st = full["config"], full["status"]
-        battery = st.get("batteryLevelPercentage")
+        cfg, st = full["config"], (live.status(d["deviceId"]) if d["online"] else None) or {}
+        battery = st.get("batteryLevel")
         show({"name": d["name"], "online": d["online"], "config": cfg, "status": st}, a.json, [
-            f"{d['name']}: {'online' if d['online'] else 'offline'}" + (f", battery {battery}%" if battery is not None else ""),
+            f"{d['name']}: {'online' if d['online'] else 'offline'}" + (f", battery {battery}%, volume {st.get('userVolume')}%" if battery is not None else ""),
             f"  Volume limit: {cfg.get('maxVolumeLimit')} of 16 by day, {cfg.get('nightMaxVolumeLimit')} of 16 at night",
             f"  Day starts {cfg.get('dayTime')}, night starts {cfg.get('nightTime')}"])
+    elif a.cmd == "shortcuts":
+        d = pick_player(a.player)
+        if a.playlist:
+            target = a.playlist.lower() if a.playlist.lower() in api.BUILT_IN else pick_card(a.playlist)["cardId"]
+            now = api.set_shortcut(d["deviceId"], a.mode, a.press, target)
+        elif a.mode or a.press:
+            raise api.YotoError('Say what it should play, for example: yoto shortcuts day once "Peter Rabbit"')
+        else:
+            now = api.shortcuts(d["deviceId"])
+        names = {"daily": "Yoto Daily", "radio": "Yoto Radio"} | {c["cardId"]: c["title"] for c in api.playlists()}
+        show(now, a.json, [f"{mode.capitalize():6} {press:6} {names.get(target, target or 'nothing')}"
+                           for mode, slots in now.items() for press, target in slots.items()])
     else:
         d = pick_player(a.player)
         body = {}

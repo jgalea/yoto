@@ -7,7 +7,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import api, audio, icons, jobs, sources, store
+from . import api, audio, icons, jobs, live, sources, store
 
 PAGE = Path(__file__).parent / "web" / "index.html"
 UPLOADS = store.CACHE / "uploads"
@@ -83,6 +83,10 @@ def get(path, q):
         return api.devices()
     if path == "/api/player":
         return api.device(q["id"])
+    if path == "/api/status":
+        return live.status(q["id"]) or {}
+    if path == "/api/shortcuts":
+        return api.shortcuts(q["id"])
     raise KeyError(path)
 
 
@@ -120,6 +124,8 @@ def post(path, body):
         return api.delete_playlist(body["id"])
     if path == "/api/player":
         return api.update_device(body["id"], body["changes"])
+    if path == "/api/shortcut":
+        return api.set_shortcut(body["id"], body["mode"], body["press"], body["target"])
     if path == "/api/command":
         return api.command(body["id"], body["do"], body.get("body"))
     raise KeyError(path)

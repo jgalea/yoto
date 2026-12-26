@@ -302,11 +302,50 @@ def devices():
 def device(device_id):
     d = call("GET", f"/device-v2/{device_id}/config")["device"]
     d["name"] = d.get("name") or next((x["name"] for x in devices() if x["deviceId"] == device_id), "Yoto player")
-    try:
-        d["status"] = call("GET", f"/device-v2/{device_id}/status")
-    except YotoError:
-        d["status"] = {}
     return d
+
+
+# What the right-hand button does with no card in: the first entry is one press, the second is two.
+PRESSES = ("once", "twice")
+YOTO = "3nC80"
+BUILT_IN = {
+    "daily": {"day": ("daily", "<yyyymmdd>"), "night": ("daily", "<yyyymmdd>")},
+    "radio": {"day": ("radio-day", "01"), "night": ("radio-night", "01")},
+}
+
+
+def shortcuts(device_id):
+    """{"day": {"once": "daily", "twice": <card id>}, "night": ...}"""
+    modes = (call("GET", f"/device-v2/{device_id}/config")["device"].get("shortcuts") or {}).get("modes") or {}
+    names = {pair: name for name, by_mode in BUILT_IN.items() for pair in by_mode.values()}
+    def read(entry):
+        p = entry.get("params") or {}
+        return names.get((p.get("chapter"), p.get("track"))) if p.get("card") == YOTO else p.get("card")
+    return {m: dict(zip(PRESSES, [read(e) for e in (modes.get(m) or {}).get("content") or []] + [None, None]))
+            for m in ("day", "night")}
+
+
+def set_shortcut(device_id, mode, press, target):
+    if mode not in ("day", "night") or press not in PRESSES:
+        raise YotoError("Choose day or night, and once or twice.")
+    if target in BUILT_IN:
+        card, (chapter, track) = YOTO, BUILT_IN[target][mode]
+    else:
+        first = playlist(target)["content"]["chapters"][0]
+        card, chapter, track = target, first["key"], first["tracks"][0]["key"]
+    modes = (call("GET", f"/device-v2/{device_id}/config")["device"].get("shortcuts") or {}).get("modes") or {}
+    content = list((modes.get(mode) or {}).get("content") or [])
+    slot = PRESSES.index(press)
+    if slot > len(content):
+        raise YotoError("Set what one press does first.")
+    content[slot:slot + 1] = [{"cmd": "track-play", "params": {"card": card, "chapter": chapter, "track": track}}]
+    call("PUT", f"/device-v2/{device_id}/shortcuts", {"shortcuts": {"modes": modes | {mode: {"content": content}}}})
+    for wait in (0, 1, 2):
+        time.sleep(wait)
+        saved = shortcuts(device_id)
+        if saved[mode][press] == target:
+            return saved
+    raise YotoError("Yoto accepted the shortcut but didn't save it.")
 
 
 SETTINGS = {"maxVolumeLimit", "nightMaxVolumeLimit", "headphonesVolumeLimited", "dayTime", "nightTime",

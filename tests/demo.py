@@ -11,7 +11,9 @@ fake = Fake()
 os.environ |= {"YOTO_CONFIG": tmp + "/config", "YOTO_CACHE": tmp + "/cache", "YOTO_KEYCHAIN": f"yoto-demo-{os.getpid()}",
                "YOTO_API": fake.url, "YOTO_LOGIN": fake.url}
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from yoto import server, store  # noqa: E402
+from yoto import live, server, store  # noqa: E402
+
+live.status = lambda device_id: None if "silent" in sys.argv else {"batteryLevel": 38, "charging": 0, "userVolume": 6}
 
 store.save_config(client_id="demo")
 if "signed-out" not in sys.argv:

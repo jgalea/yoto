@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from fake_yoto import Fake  # noqa: E402
 
 FAKE = Fake()
-os.environ |= {"YOTO_API": FAKE.url, "YOTO_LOGIN": FAKE.url}
+os.environ |= {"YOTO_API": FAKE.url, "YOTO_LOGIN": FAKE.url, "YOTO_BROKER": ""}
 from yoto import api, audio, icons, jobs, server, sources, store  # noqa: E402
 
 
@@ -193,6 +193,22 @@ class Tests(unittest.TestCase):
         with self.assertRaises(api.YotoError):
             api.update_device("dev1", {"volumeLevel": "x"})
 
+    def test_shortcut_changes_one_press_only(self):
+        job = finish(jobs.Job({"title": "Rabbit", "tracks": sources.files([self.song])["tracks"]}))
+        cid = job.view()["cards"][0]["id"]
+        self.assertEqual(api.shortcuts("dev1"), {"day": {"once": "daily", "twice": "radio"}, "night": {"once": "daily", "twice": "radio"}})
+        night = FAKE.shortcuts["modes"]["night"]
+        saved = api.set_shortcut("dev1", "day", "twice", cid)
+        self.assertEqual(saved["day"], {"once": "daily", "twice": cid})
+        self.assertEqual(FAKE.shortcuts["modes"]["day"]["content"][1], {"cmd": "track-play", "params": {"card": cid, "chapter": "01", "track": "01"}})
+        self.assertEqual(FAKE.shortcuts["modes"]["night"], night)
+        self.assertEqual(api.set_shortcut("dev1", "night", "once", "radio")["night"]["once"], "radio")
+        self.assertEqual(FAKE.shortcuts["modes"]["night"]["content"][0]["params"]["chapter"], "radio-night")
+        with self.assertRaises(api.YotoError):
+            api.set_shortcut("dev1", "noon", "once", "daily")
+        with self.assertRaises(api.YotoError):
+            api.set_shortcut("dev1", "day", "once", "zzzzz")
+
     def test_downloads_only_from_the_archive(self):
         job = jobs.Job({"title": "x", "tracks": [{"title": "t", "src": "http://169.254.169.254/x.mp3"}]})
         self.assertEqual(finish(job).state, "failed")
@@ -288,6 +304,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(run("delete", "CLI", "--yes").returncode, 0)
         self.assertEqual(FAKE.cards, {})
         self.assertIn("8 of 16", run("player", "--max-volume", 8).stdout)
+        self.assertIn("Yoto Radio", run("shortcuts", "day", "once", "radio").stdout)
         self.assertEqual(run("volume", 30).returncode, 0)
         self.assertEqual(json.loads(FAKE.log[-1][2]), {"volume": 30})
 

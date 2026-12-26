@@ -15,6 +15,10 @@ class Fake:
         self.cards, self.uploads, self.audio, self.log = {}, {}, {}, []
         self.fail_uploads = 0
         self.valid, self.refresh = secrets.token_hex(16), secrets.token_hex(16)
+        play = lambda chapter, track: {"cmd": "track-play", "params": {"card": "3nC80", "chapter": chapter, "track": track}}
+        self.shortcuts = {"versionId": "v1", "modes": {
+            "day": {"content": [play("daily", "<yyyymmdd>"), play("radio-day", "01")]},
+            "night": {"content": [play("daily", "<yyyymmdd>"), play("radio-night", "01")]}}}
         self.config = {"maxVolumeLimit": "16", "nightMaxVolumeLimit": "10", "dayTime": "07:30", "nightTime": "19:30",
                        "dayDisplayBrightness": "auto", "nightDisplayBrightness": "20", "ambientColour": "#ff0000",
                        "nightAmbientColour": "#000000", "shutdownTimeout": "3600", "displayDimTimeout": "60", "repeatAll": False,
@@ -108,9 +112,10 @@ class Fake:
                             return self.reply({"error": {"message": "name and full config required"}}, 400)
                         fake.config = sent["config"]
                         return self.reply({"status": "ok"})
-                    return self.reply({"device": {"deviceId": "dev1", "config": fake.config}})
-                if path == "/device-v2/dev1/status":
-                    return self.reply({"batteryLevelPercentage": 80, "isCharging": False, "isOnline": True, "userVolumePercentage": 44})
+                    return self.reply({"device": {"deviceId": "dev1", "config": fake.config, "shortcuts": fake.shortcuts}})
+                if path == "/device-v2/dev1/shortcuts" and method == "PUT":
+                    fake.shortcuts = json.loads(body)["shortcuts"]
+                    return self.reply({"status": "ok"})
                 if path.startswith("/device-v2/dev1/command/"):
                     return self.reply({"status": "ok"})
                 self.reply({"error": {"message": f"no route {method} {path}"}}, 404)

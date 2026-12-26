@@ -6,7 +6,7 @@ Put audiobooks, podcasts and radio on Yoto Make Your Own cards, and manage the p
 - Your own files: an M4B splits at its chapter markers, a long MP3 at its pauses, a folder becomes one playlist
 - Podcasts and radio stations as streaming playlists, with a refresh for new episodes
 - Icons matched from Yoto's own set by track title, or a pixel number
-- Rename, reorder and delete playlists; set volume limits, night mode and sleep timer
+- Rename, reorder and delete playlists; set volume limits, night mode, sleep timer and what the right-hand button plays
 
 ## Install
 
@@ -34,6 +34,7 @@ yoto add https://example.com/feed.xml --episodes 10
 yoto library
 yoto player --max-volume 10 --night-volume 6
 yoto play "Peter Rabbit"
+yoto shortcuts day once "Peter Rabbit"    # right-hand button, no card in
 ```
 
 `--json` before the command gives machine-readable output, and `yoto add --dry-run` shows what would be sent.
@@ -45,3 +46,4 @@ The sign-in is kept in the macOS Keychain (service `yoto-tool`). Before an edit 
 ## Tests
 
 `tests/run.sh` runs against a stand-in for Yoto's servers. `tests/demo.py 8791` runs the app against it.
+

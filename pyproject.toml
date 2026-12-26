@@ -3,7 +3,10 @@ name = "yoto-tool"
 version = "0.1.0"
 description = "Put audiobooks, podcasts and radio on Yoto cards, and manage the player"
 requires-python = ">=3.12"
-dependencies = ["pillow>=11"]
+dependencies = [
+    "paho-mqtt>=2.2.0",
+    "pillow>=11",
+]
 
 [project.scripts]
 yoto = "yoto.cli:main"

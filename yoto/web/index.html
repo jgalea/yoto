@@ -112,6 +112,8 @@ input[type=range] { inline-size: 100%; min-block-size: 2.75rem; margin: 0; accen
 .empty { display: grid; justify-items: start; gap: 0.75rem; padding-block: 1rem; }
 .note { padding: 0.75rem 1rem; border-radius: 0.6rem; background: var(--sunken); }
 .settings { display: grid; gap: 1.25rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.settings { align-items: start; }
+.settings.pairs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
 .panel { display: grid; gap: 1.25rem; padding: 1.25rem; border-radius: 0.9rem; background: var(--raised); border: 1px solid var(--line); }
 .value { display: flex; justify-content: space-between; }
 
@@ -483,7 +485,7 @@ const PAGES = {
     if (!players.length) { show(h('h1', {}, 'Player'), h('p.muted', {}, 'No player on this account yet. Set it up in the Yoto phone app first.')); return }
     const id = players.some(p => p.deviceId === q.id) ? q.id : players[0].deviceId
     const d = await api('player?' + new URLSearchParams({ id }))
-    const me = players.find(p => p.deviceId === id), st = d.status || {}
+    const me = players.find(p => p.deviceId === id)
     let cfg = d.config
     const saved = h('p.muted.small', { role: 'status' })
     const change = async (changes, back) => {
@@ -499,16 +501,30 @@ const PAGES = {
     }
     const time = (label, key) => { const s = h('input', { type: 'time', value: cfg[key], onchange: () => s.value && change({ [key]: s.value }, () => { s.value = cfg[key] }) }); return h('label.field', {}, h('span', {}, label), s) }
     const pick = (label, key, options) => {
-      if (!options.some(([v]) => String(v) === String(cfg[key]))) options = [[cfg[key], String(cfg[key])], ...options]
+      if (!options.some(([v]) => String(v) === String(cfg[key]))) options = [[cfg[key], key.endsWith('Brightness') ? cfg[key] + '%' : String(cfg[key])], ...options]
       const s = h('select', { onchange: () => change({ [key]: s.value }, () => { s.value = cfg[key] }) }, options.map(([v, t]) => h('option', { value: String(v), selected: String(v) === String(cfg[key]) }, t)))
       return h('label.field', {}, h('span', {}, label), s)
     }
     const toggle = (label, key) => { const s = h('input', { type: 'checkbox', checked: cfg[key] === true, onchange: () => change({ [key]: s.checked }, () => { s.checked = cfg[key] }) }); return h('label.check', {}, s, label) }
     const light = [['auto', 'Automatic'], ['0', 'Off'], ['10', 'Dim'], ['50', 'Medium'], ['100', 'Bright']]
-    const volume = st.userVolumePercentage
-    const loud = h('span.num', {}, volume != null ? `${volume}%` : '')
-    const now = h('input', { type: 'range', 'aria-label': 'Volume', min: '0', max: '100', value: String(volume ?? 30), oninput: () => { loud.textContent = now.value + '%' }, onchange: () => send('volume', { volume: +now.value }) })
-    show(h('div.row-head', {}, h('div', {}, h('h1', {}, d.name || me.name), h('p.muted', {}, [me.online ? 'Online' : 'Offline', st.batteryLevelPercentage != null && `battery ${st.batteryLevelPercentage}%${st.isCharging ? ', charging' : ''}`].filter(Boolean).join(', '))),
+    const loud = h('span.num'), state = h('p.muted', { role: 'status' }, me.online ? 'Online' : 'Offline')
+    const now = h('input', { type: 'range', 'aria-label': 'Volume', min: '0', max: '100', value: '0', disabled: true, oninput: () => { loud.textContent = now.value + '%' }, onchange: () => send('volume', { volume: +now.value }) })
+    const [keys, mine] = await Promise.all([api('shortcuts?' + new URLSearchParams({ id })), api('library')])
+    const done = h('p.muted.small', { role: 'status' })
+    const press = (label, mode, times) => {
+      const options = [['daily', 'Yoto Daily'], ['radio', mode === 'day' ? 'Yoto Radio' : 'Yoto Sleep Radio'], ...mine.map(c => [c.id, c.title])]
+      const was = () => keys[mode][times] ?? ''
+      if (!options.some(([v]) => v === was())) options.unshift([was(), was() ? 'Another card' : 'Nothing'])
+      const s = h('select', { onchange: async () => {
+        done.textContent = 'Saving'
+        try { Object.assign(keys, await api('shortcut', { id, mode, press: times, target: s.value })); done.textContent = 'Saved' }
+        catch (e) { s.value = was(); done.textContent = ''; toast(e.message) }
+      } }, options.map(([v, t]) => h('option', { value: v, selected: v === was(), disabled: v === '' }, t)))
+      return h('label.field', {}, h('span', {}, label), s)
+    }
+    const buttons = h('section.panel', {}, h('div.row-head', {}, h('h2', {}, 'Right button, with no card in'), done),
+      h('div.settings.pairs', {}, press('One press by day', 'day', 'once'), press('Two presses by day', 'day', 'twice'), press('One press at night', 'night', 'once'), press('Two presses at night', 'night', 'twice')))
+    show(h('div.row-head', {}, h('div', {}, h('h1', {}, d.name || me.name), state),
       players.length > 1 && h('label.field', {}, h('span', {}, 'Player'), h('select', { onchange: e => go({ view: 'player', id: e.target.value }) }, players.map(p => h('option', { value: p.deviceId, selected: p.deviceId === id }, p.name))))),
       h('section.panel', {}, h('h2', {}, 'Now'), h('label.field', {}, h('span.value', {}, 'Volume', loud), now),
         h('div.buttons', {}, ['pause', 'resume', 'stop'].map(c => h('button.button', { onclick: () => send(c) }, c[0].toUpperCase() + c.slice(1))),
@@ -517,7 +533,15 @@ const PAGES = {
         h('div.settings', {}, slider('Loudest by day', 'maxVolumeLimit'), slider('Loudest at night', 'nightMaxVolumeLimit'), time('Day starts', 'dayTime'), time('Night starts', 'nightTime'),
           pick('Screen by day', 'dayDisplayBrightness', light), pick('Screen at night', 'nightDisplayBrightness', light),
           pick('Turn off when idle', 'shutdownTimeout', [['900', '15 minutes'], ['1800', '30 minutes'], ['3600', '1 hour'], ['7200', '2 hours'], ['0', 'Never']]),
-          h('div', {}, toggle('Limit headphone volume too', 'headphonesVolumeLimited'), toggle('Allow Bluetooth headphones', 'btHeadphonesEnabled')))))
+          h('div', {}, toggle('Limit headphone volume too', 'headphonesVolumeLimited'), toggle('Allow Bluetooth headphones', 'btHeadphonesEnabled')))),
+      buttons)
+    if (me.online) {
+      const st = await api('status?' + new URLSearchParams({ id })).catch(() => ({}))
+      if (!current()) return
+      if (st.batteryLevel != null) state.textContent = `Online, battery ${st.batteryLevel}%${st.charging ? ', charging' : ''}`
+      else state.textContent = "Online, but the player didn't answer"
+      if (st.userVolume != null) { now.value = st.userVolume; now.disabled = false; loud.textContent = st.userVolume + '%' }
+    }
   },
 }
 
