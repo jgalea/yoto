@@ -2,149 +2,347 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1638">
 <title>Yoto</title>
 <link rel="icon" href="/icon.png">
+<link rel="preload" href="/fonts/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face { font-family: Gabarito; font-weight: 400 900; font-display: swap; src: url(/fonts/gabarito-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+1E00-1EFF, U+20A0-20AB; }
+@font-face { font-family: Gabarito; font-weight: 400 900; font-display: swap; src: url(/fonts/gabarito-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: Figtree; font-weight: 300 900; font-display: swap; src: url(/fonts/figtree-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+1E00-1EFF, U+20A0-20AB; }
+@font-face { font-family: Figtree; font-weight: 300 900; font-display: swap; src: url(/fonts/figtree-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 :root {
-  color-scheme: light dark;
-  --page: light-dark(oklch(97.5% 0.005 205), oklch(19% 0.012 215));
-  --raised: light-dark(oklch(99.6% 0.002 205), oklch(23.5% 0.014 215));
-  --sunken: light-dark(oklch(94.5% 0.008 205), oklch(27.5% 0.015 215));
-  --text: light-dark(oklch(24% 0.02 215), oklch(94% 0.008 205));
-  --muted: light-dark(oklch(47% 0.02 215), oklch(74% 0.015 205));
-  --line: color-mix(in oklch, var(--text) 13%, transparent);
-  --field: color-mix(in oklch, var(--text) 48%, transparent);
-  --accent: light-dark(oklch(42% 0.08 215), oklch(80% 0.09 205));
-  --accent-press: color-mix(in oklch, var(--accent), var(--text) 18%);
-  --on-accent: light-dark(oklch(99% 0.003 205), oklch(20% 0.03 215));
-  --danger: light-dark(oklch(48% 0.17 28), oklch(78% 0.12 28));
+  color-scheme: dark;
+  --page: oklch(23.5% 0.062 270);
+  --rail: oklch(19.5% 0.056 270);
+  --raised: oklch(28.5% 0.068 270);
+  --well: oklch(33% 0.07 270);
+  --text: oklch(96.5% 0.012 95);
+  --muted: oklch(78% 0.035 270);
+  --line: color-mix(in oklch, var(--text) 11%, transparent);
+  --field: oklch(56% 0.06 270);
+  --yolk: oklch(86% 0.165 90);
+  --yolk-press: oklch(80% 0.16 86);
+  --ink: oklch(21% 0.05 270);
+  --danger: oklch(78% 0.125 25);
+  --screen: oklch(14% 0.02 270);
+  --display: Gabarito, ui-rounded, system-ui, sans-serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  font: 1rem/1.5 system-ui, sans-serif;
-  text-wrap: pretty; overflow-wrap: break-word; scrollbar-gutter: stable;
-  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
+  --rail-size: 14.5rem;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b7bfdf' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141b40' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  font: 1rem/1.5 Figtree, system-ui, sans-serif;
+  text-wrap: pretty; overflow-wrap: break-word; scrollbar-gutter: stable; scrollbar-color: var(--well) transparent;
+  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased;
 }
 html:has(dialog:modal) { overflow: hidden; }
-body { margin: 0; min-height: 100svh; background: var(--page); color: var(--text); }
-h1, h2, p, ul, ol, fieldset { margin: 0; padding: 0; border: 0; }
-h1, h2 { text-wrap: balance; line-height: 1.2; }
-h1 { font-size: 1.6rem; letter-spacing: -0.01em; }
-h2 { font-size: 1.15rem; }
+body:has(#jobs .job, #player:not([hidden])) main { padding-block-end: 20rem; }
+::selection { background: var(--yolk); color: var(--ink); }
+body { margin: 0; min-height: 100svh; background: var(--page); color: var(--text); caret-color: var(--yolk); }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; font-weight: 650; }
+h1 { font-size: 2rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.375rem; }
+h3 { font-size: 1.0625rem; }
 ul, ol { list-style: none; }
-img { display: block; flex: none; object-fit: cover; }
-input, select, button { font: inherit; color: inherit; }
+img, svg { display: block; flex: none; }
+input, select, button, textarea { font: inherit; color: inherit; }
 button, a, label { touch-action: manipulation; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--yolk); outline-offset: 3px; }
 [hidden] { display: none !important; }
 .muted { color: var(--muted); }
-.small { font-size: 0.9rem; }
+.small { font-size: 0.9375rem; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-header { border-block-end: 1px solid var(--line); background: var(--raised); }
-.bar, main { inline-size: min(100% - 2rem, 68rem); margin-inline: auto; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; padding-block: 0.6rem; }
-.brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 650; text-decoration: none; color: inherit; }
-.brand img { inline-size: 1.75rem; block-size: 1.75rem; border-radius: 0.4rem; image-rendering: pixelated; }
-nav { display: flex; gap: 0.25rem; margin-inline-end: auto; }
-nav a { padding: 0.6rem 0.75rem; border-radius: 0.5rem; color: var(--muted); text-decoration: none; white-space: nowrap; }
-nav a[aria-current] { color: var(--text); background: var(--sunken); font-weight: 600; }
-main { padding-block: 2rem 7rem; display: grid; gap: 1.5rem; }
+/* Frame */
+.rail { position: fixed; inset-block: 0; inset-inline-start: 0; inline-size: var(--rail-size); display: flex; flex-direction: column; gap: 2rem; padding: 1.5rem 0.875rem 1rem; background: var(--rail); z-index: 3; }
+.brand { display: flex; align-items: center; gap: 0.7rem; padding-inline: 0.625rem; font: 700 1.375rem/1 var(--display); text-decoration: none; color: inherit; }
+.brand img { inline-size: 2.25rem; block-size: 2.25rem; border-radius: 0.6rem; image-rendering: pixelated; }
+nav { display: grid; gap: 0.25rem; margin-block-end: auto; }
+nav a { display: flex; align-items: center; gap: 0.75rem; min-block-size: 2.75rem; padding-inline: 0.75rem; border-radius: 0.7rem; color: var(--muted); font-weight: 550; text-decoration: none; }
+nav svg { inline-size: 1.35rem; block-size: 1.35rem; }
+nav a[aria-current] { color: var(--ink); background: var(--yolk); font-weight: 650; }
+.foot { display: grid; gap: 0.25rem; }
+.device { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem; border-radius: 0.8rem; color: inherit; text-decoration: none; background: var(--page); line-height: 1.3; }
+.device svg { inline-size: 3rem; block-size: auto; }
+.device strong { display: block; font-weight: 600; }
+main { margin-inline-start: var(--rail-size); padding: 2.25rem clamp(1.25rem, 3.2vw, 3rem) 8rem; }
+main > * { inline-size: 100%; max-inline-size: 78rem; margin-inline: auto; }
+main > * + * { margin-block-start: 1.75rem; }
 
-.button { display: inline-flex; align-items: center; justify-content: center; min-block-size: 2.75rem; padding: 0.4rem 1rem; border-radius: 0.6rem; border: 1px solid var(--field); background: var(--raised); text-decoration: none; color: inherit; white-space: nowrap; cursor: pointer; }
-.button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+/* Controls */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-block-size: 2.75rem; padding: 0.4rem 1.1rem; border-radius: 0.8rem; border: 0; background: var(--well); font-weight: 600; text-decoration: none; color: inherit; white-space: nowrap; cursor: pointer; }
+.button svg { inline-size: 1.15rem; block-size: 1.15rem; }
+.button.main { background: var(--yolk); color: var(--ink); font-weight: 700; }
+.button.big { min-block-size: 3.25rem; font-size: 1.0625rem; border-radius: 0.95rem; }
+.button.quiet { background: none; color: var(--muted); padding-inline: 0.75rem; }
 .button.danger { color: var(--danger); }
-.button.quiet { border-color: transparent; background: none; }
 .button:active, .icon-button:active { transform: scale(0.97); }
-.button:disabled { opacity: 0.55; cursor: not-allowed; }
-.icon-button { inline-size: 2.75rem; block-size: 2.75rem; flex: none; display: grid; place-items: center; border: 0; border-radius: 0.5rem; background: none; color: var(--muted); cursor: pointer; }
-.icon-button svg { inline-size: 1.25rem; block-size: 1.25rem; }
+.button:disabled { opacity: 0.5; cursor: not-allowed; }
+.icon-button { inline-size: 2.75rem; block-size: 2.75rem; flex: none; display: grid; place-items: center; border: 0; border-radius: 0.7rem; background: none; color: var(--muted); cursor: pointer; }
+.icon-button svg { inline-size: 1.3rem; block-size: 1.3rem; }
+.icon-button.round { border-radius: 50%; background: var(--well); color: var(--text); }
+.icon-button.round.main { background: var(--yolk); color: var(--ink); }
 .icon-button:disabled { opacity: 0.3; cursor: not-allowed; }
-@media (hover: hover) and (pointer: fine) {
-  .button:hover:not(:disabled), .icon-button:hover:not(:disabled), nav a:hover { background: var(--sunken); }
-  .button.main:hover:not(:disabled) { background: var(--accent-press); }
-  .card:hover { background: var(--sunken); }
-}
-@media (prefers-reduced-motion: no-preference) { .button, .icon-button { transition: transform 140ms var(--ease); } }
-
-.field { display: grid; gap: 0.3rem; }
-.field > span { font-size: 0.9rem; color: var(--muted); }
-input:not([type]), input[type=search], input[type=time], input[type=number], select { inline-size: 100%; min-block-size: 2.75rem; padding: 0.4rem 0.75rem; border: 1px solid var(--field); border-radius: 0.6rem; background: var(--raised); }
-input[type=checkbox] { inline-size: 1.2rem; block-size: 1.2rem; margin: 0; flex: none; accent-color: var(--accent); }
-input[type=range] { inline-size: 100%; min-block-size: 2.75rem; margin: 0; accent-color: var(--accent); }
-.check { display: flex; align-items: center; gap: 0.6rem; min-block-size: 2.75rem; cursor: pointer; }
-
-.search { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
-.search .grow { flex: 1 1 16rem; }
-.tabs { display: flex; gap: 0.25rem; }
-.tabs button { min-block-size: 2.75rem; padding-inline: 1rem; border: 0; border-block-end: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; }
-.tabs button[aria-pressed=true] { color: var(--text); border-color: var(--accent); font-weight: 600; }
-
-.cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
-.card { position: relative; display: flex; gap: 0.9rem; align-items: center; padding: 0.75rem; border-radius: 0.9rem; background: var(--raised); border: 1px solid var(--line); }
-.card > .art { inline-size: 4.5rem; block-size: 4.5rem; }
-.card a { color: inherit; text-decoration: none; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: clip; }
-.card a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.card a:focus-visible { outline-color: transparent; }
-.card:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.card .body { flex: 1; display: grid; gap: 0.1rem; }
-.card .button { position: relative; }
-.art { border-radius: 0.4rem; background: var(--sunken); }
-
-.sheet { display: flex; flex-wrap: wrap; gap: 2rem; align-items: start; }
-.side { flex: 1 1 16rem; display: grid; gap: 1rem; }
-.wide { flex: 999 1 0; min-inline-size: min(100%, 26rem); display: grid; gap: 1rem; }
-.side .art { inline-size: min(100%, 12rem); block-size: auto; aspect-ratio: 1; }
-.row-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
-.tracks { border-block-start: 1px solid var(--line); }
-.track { display: grid; grid-template-columns: auto auto 1fr auto auto; align-items: center; gap: 0 0.6rem; padding-block: 0.3rem; border-block-end: 1px solid var(--line); }
-.track.off { color: var(--muted); }
-.track input:not([type]) { border-color: transparent; background: none; padding-inline: 0.5rem; }
-.track input:not([type]):focus { background: var(--raised); border-color: var(--field); }
-.track .hit { display: grid; place-items: center; inline-size: 2rem; block-size: 2.75rem; cursor: pointer; }
-.track .move { display: flex; }
-.pix { inline-size: 2.75rem; block-size: 2.75rem; padding: 0.35rem; border: 0; border-radius: 0.5rem; background: oklch(17% 0.01 215); cursor: pointer; display: grid; place-items: center; flex: none; color: oklch(92% 0.1 95); font: 600 0.95rem/1 ui-monospace, monospace; }
-.pix img { inline-size: 2rem; block-size: 2rem; image-rendering: pixelated; }
-.drop { display: grid; justify-items: center; gap: 1rem; padding: clamp(2rem, 1rem + 5vw, 4.5rem) 1.5rem; text-align: center; border: 2px dashed var(--field); border-radius: 1rem; background: var(--raised); }
-.drop.over { border-color: var(--accent); background: var(--sunken); }
+.solid svg { fill: currentColor; }
+.field { display: grid; gap: 0.4rem; }
+.field > span { color: var(--muted); font-size: 0.9375rem; }
+input:not([type]), input[type=search], input[type=time], input[type=number], select { inline-size: 100%; min-block-size: 2.75rem; padding: 0.4rem 0.875rem; border: 1px solid var(--field); border-radius: 0.8rem; background: var(--rail); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+select { appearance: none; padding-inline-end: 2.4rem; background: var(--rail) var(--chevron) no-repeat right 0.75rem center / 1.1rem; cursor: pointer; text-overflow: ellipsis; }
+input[type=search]::-webkit-search-cancel-button { appearance: none; }
+input[type=checkbox] { appearance: none; inline-size: 1.4rem; block-size: 1.4rem; margin: 0; flex: none; border: 1.5px solid var(--field); border-radius: 0.45rem; background: var(--rail) center / 1.05rem no-repeat; cursor: pointer; }
+input[type=checkbox]:checked { background-color: var(--yolk); background-image: var(--tick); border-color: var(--yolk); }
+input.switch { inline-size: 2.75rem; block-size: 1.65rem; border-radius: 1rem; background: radial-gradient(circle at center, var(--text) 0 0.56rem, transparent 0.6rem) no-repeat 0 / 1.5rem 100%, var(--rail); }
+input.switch:checked { background: radial-gradient(circle at center, var(--ink) 0 0.56rem, transparent 0.6rem) no-repeat 100% / 1.5rem 100%, var(--yolk); }
+input[type=range] { --at: 0%; appearance: none; inline-size: 100%; block-size: 2.75rem; margin: 0; background: linear-gradient(to right, var(--yolk) var(--at), var(--groove, var(--well)) var(--at)) center / 100% 0.5rem no-repeat; border-radius: 0.5rem; cursor: pointer; }
+input[type=range]::-webkit-slider-thumb { appearance: none; inline-size: 1.4rem; block-size: 1.4rem; border: 0; border-radius: 50%; background: var(--text); box-shadow: 0 1px 4px oklch(10% 0.04 270 / 55%); }
+input[type=range]::-moz-range-thumb { inline-size: 1.4rem; block-size: 1.4rem; border: 0; border-radius: 50%; background: var(--text); }
+input[type=range]:disabled { opacity: 0.45; cursor: not-allowed; }
+.check { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-block-size: 2.75rem; cursor: pointer; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.empty { display: grid; justify-items: start; gap: 0.75rem; padding-block: 1rem; }
-.note { padding: 0.75rem 1rem; border-radius: 0.6rem; background: var(--sunken); }
-.settings { display: grid; gap: 1.25rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
-.settings { align-items: start; }
-.settings.pairs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
-.panel { display: grid; gap: 1.25rem; padding: 1.25rem; border-radius: 0.9rem; background: var(--raised); border: 1px solid var(--line); }
-.value { display: flex; justify-content: space-between; }
+.tabs { display: inline-flex; padding: 0.25rem; border-radius: 0.95rem; background: var(--rail); }
+.tabs button { min-block-size: 2.75rem; padding-inline: 1.1rem; border: 0; border-radius: 0.75rem; background: none; color: var(--muted); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.tabs button[aria-pressed=true] { background: var(--well); color: var(--text); }
+.row-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1.25rem; }
+.value { display: flex; justify-content: space-between; gap: 1rem; }
 
-#tray { position: fixed; inset-block-end: 1rem; inset-inline-end: 1rem; inline-size: min(100% - 2rem, 24rem); display: grid; gap: 0.6rem; z-index: 2; }
-.job, .toast { padding: 0.9rem 1rem; border-radius: 0.8rem; background: var(--raised); border: 1px solid var(--field); display: grid; gap: 0.5rem; }
-.toast { background: var(--text); color: var(--page); border: 0; }
-progress { inline-size: 100%; block-size: 0.5rem; accent-color: var(--accent); }
-audio { inline-size: 100%; }
-dialog { inline-size: min(100% - 2rem, 30rem); max-block-size: 85dvh; padding: 1.5rem; border: 0; border-radius: 1rem; background: var(--raised); color: var(--text); opacity: 0; transition: opacity 160ms var(--ease), display 160ms allow-discrete, overlay 160ms allow-discrete; }
+/* Find */
+.search { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
+.search .grow { flex: 1 1 18rem; }
+.seek { position: relative; flex: 1 1 18rem; }
+.seek > svg { position: absolute; inset-block-start: 0.95rem; inset-inline-start: 1.1rem; inline-size: 1.35rem; block-size: 1.35rem; color: var(--muted); pointer-events: none; }
+.seek input { min-block-size: 3.25rem; padding-inline-start: 3.1rem; border-radius: 1rem; font-size: 1.0625rem; }
+.search .button, .search select { min-block-size: 3.25rem; border-radius: 1rem; }
+.search .language { flex: 0 0 10rem; }
+
+/* Artwork. The drawn cover sits under every picture, so nothing is ever blank. */
+.cover { position: relative; display: grid; align-content: space-between; aspect-ratio: 1; overflow: clip; border-radius: 0.8rem; background: var(--c, var(--well)); color: var(--ink); container-type: inline-size; }
+.cover > span { padding: 9cqi; font: 700 clamp(0.75rem, 12cqi, 2rem)/1.08 var(--display); overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+.cover::after { content: ""; position: absolute; inset: auto 9cqi 9cqi; block-size: 5cqi; background: repeating-linear-gradient(to right, var(--ink) 0 5cqi, transparent 5cqi 10cqi); opacity: 0.28; }
+.cover img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; z-index: 1; opacity: 0; }
+.cover img.in { opacity: 1; }
+.cover.blank::after { content: none; }
+.cover.blank { place-content: center; }
+.cover.blank svg { inline-size: 62cqi; block-size: 62cqi; padding: 11cqi; border-radius: 13cqi; background: var(--screen); color: var(--c); }
+.card .cover img { background: var(--text); }
+.shelf { display: grid; gap: 1rem; }
+.shelf + .shelf { margin-block-start: 2.5rem; }
+.row { display: grid; grid-auto-flow: column; grid-auto-columns: 10.75rem; gap: 1.25rem; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin: -0.5rem calc(-1 * clamp(1.25rem, 3.2vw, 3rem)) -0.5rem -0.5rem; padding: 0.5rem; scroll-padding: 0.5rem; }
+.row > * { scroll-snap-align: start; }
+.covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: 1.75rem 1.25rem; }
+.title { position: relative; display: grid; align-content: start; gap: 0.2rem; line-height: 1.35; }
+.title .cover { margin-block-end: 0.5rem; }
+.title a { color: inherit; text-decoration: none; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: clip; }
+.title a::after { content: ""; position: absolute; inset: 0; border-radius: 0.8rem; }
+.title a:focus-visible { outline-color: transparent; }
+.title:has(a:focus-visible) { outline: 2px solid var(--yolk); outline-offset: 5px; border-radius: 0.8rem; }
+.title .muted { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: clip; }
+.tonight { display: grid; grid-template-columns: minmax(0, 17rem) 1fr; gap: clamp(1.25rem, 3vw, 2.75rem); align-items: center; padding: clamp(1rem, 2vw, 1.5rem); border-radius: 1.5rem; background: var(--c); color: var(--ink); }
+.tonight .cover { border-radius: 1rem; }
+.tonight > div:last-child { display: grid; gap: 0.875rem; justify-items: start; padding-block: 0.5rem; }
+.tonight h2 { font-size: clamp(1.625rem, 1.1rem + 1.9vw, 2.5rem); line-height: 1.05; letter-spacing: -0.015em; }
+.tonight p { max-inline-size: 62ch; }
+.tonight .button.main { background: var(--ink); color: var(--text); }
+.tonight .button:not(.main) { background: color-mix(in oklch, var(--ink) 13%, transparent); }
+.tonight :focus-visible { outline-color: var(--ink); }
+
+.cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
+.card { position: relative; display: flex; gap: 0.9rem; align-items: center; padding: 0.75rem; border-radius: 1.1rem; background: var(--raised); }
+.card > .cover { inline-size: 4rem; flex: none; border-radius: 0.6rem; }
+.card .body { flex: 1; display: grid; gap: 0.1rem; line-height: 1.35; }
+.card .body strong { font-weight: 600; }
+
+/* Yoto cards: the real thing's shape, 54 by 86 */
+.yoto { position: relative; display: flex; flex-direction: column; aspect-ratio: 54 / 86; min-block-size: 0; border-radius: 1.1rem; overflow: clip; background: var(--c); color: var(--ink); box-shadow: 0 2px 5px oklch(10% 0.04 270 / 35%); }
+.yoto .cover { border-radius: 0; }
+.yoto .label { flex: 1; min-block-size: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 0.25rem; padding: 0.875rem 1rem 0.9rem; }
+.yoto .label > :first-child { font: 700 1.1875rem/1.12 var(--display); color: inherit; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: clip; }
+.yoto .label a::after { content: ""; position: absolute; inset: 0; z-index: 2; }
+.yoto .label a:focus-visible { outline-color: transparent; }
+.yoto:has(a:focus-visible) { outline: 2px solid var(--yolk); outline-offset: 4px; }
+.yoto .label span { font-size: 0.9375rem; font-weight: 550; }
+.deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: 1.5rem; }
+.deck.few { grid-template-columns: repeat(4, minmax(0, 15.5rem)); }
+.deck.few .empty { grid-column: span 2; }
+.yoto.new { place-content: center; align-items: center; gap: 0.75rem; background: none; box-shadow: none; border: 2px dashed var(--field); color: var(--text); font: 650 1.125rem/1.2 var(--display); text-decoration: none; text-align: center; }
+.yoto.new svg { inline-size: 2rem; block-size: 2rem; }
+
+/* One playlist */
+.sheet { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: clamp(1.75rem, 4vw, 3.5rem); align-items: start; }
+.side { position: sticky; inset-block-start: 2.25rem; display: grid; gap: 1.25rem; }
+.side .do { display: grid; gap: 0.6rem; }
+.side .swap { position: absolute; inset-block-end: 0.6rem; inset-inline-end: 0.6rem; z-index: 3; background: var(--ink); color: var(--text); }
+.wide { display: grid; gap: 1.25rem; }
+.names { display: grid; gap: 0.125rem; }
+.names textarea, .names input:not([type]) { inline-size: calc(100% + 1.25rem); margin-inline: -0.625rem; padding: 0.25rem 0.625rem; border: 1px solid transparent; border-radius: 0.7rem; background: none; }
+.names textarea { display: block; resize: none; field-sizing: content; font: 700 clamp(1.75rem, 1.3rem + 1.7vw, 2.5rem)/1.08 var(--display); letter-spacing: -0.015em; }
+.names input:not([type]) { color: var(--muted); font-size: 1.0625rem; }
+.names :is(textarea, input):focus { background: var(--rail); border-color: var(--field); outline: none; }
+.options { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; align-items: end; padding: 1rem 1.25rem; border-radius: 1.1rem; background: var(--raised); }
+.options .field { flex: 1 1 15rem; }
+.options .check { flex: 1 1 17rem; }
+.tools { display: flex; flex-wrap: wrap; margin-inline-end: -0.75rem; }
+.track { display: grid; grid-template-columns: auto auto 1fr auto auto; align-items: center; gap: 0 0.875rem; padding-block: 0.4rem; border-block-start: 1px solid var(--line); }
+.track.off { color: var(--muted); }
+.track:only-child .late { display: none; }
+.track.off .pix { opacity: 0.35; }
+.track input:not([type]) { border-color: transparent; background: none; padding-inline: 0.5rem; font-weight: 550; text-overflow: ellipsis; }
+.track input:not([type]):focus { background: var(--rail); border-color: var(--field); outline: none; }
+.track .hit { display: grid; place-items: center; inline-size: 2.25rem; block-size: 2.75rem; margin-inline-start: -0.4rem; cursor: pointer; }
+.track .move { display: flex; }
+.pix { inline-size: 3.25rem; block-size: 3.25rem; padding: 0.4rem; border: 0; border-radius: 0.7rem; background: var(--screen); display: grid; place-items: center; flex: none; color: var(--yolk); font-weight: 700; }
+button.pix { cursor: pointer; }
+.pix img { inline-size: 100%; block-size: 100%; image-rendering: pixelated; }
+.empty { display: grid; justify-items: start; gap: 0.9rem; padding-block: 1rem; }
+.note { padding: 0.875rem 1rem; border-radius: 0.9rem; background: var(--raised); color: var(--muted); }
+
+/* My files */
+.ways { display: grid; grid-template-columns: 1.7fr 1fr; gap: 1.25rem; }
+.drop { display: grid; justify-items: center; align-content: center; gap: 1.1rem; min-block-size: clamp(27rem, 100svh - 12rem, 38rem); padding: 2rem 1.5rem; text-align: center; border: 2px dashed var(--field); border-radius: 1.5rem; }
+.drop.over { border-color: var(--yolk); background: var(--raised); }
+.fan { position: relative; inline-size: 13rem; block-size: 9.5rem; }
+.fan i { position: absolute; inset-block-start: 0.75rem; inset-inline-start: calc(50% - 2.6rem); inline-size: 5.2rem; aspect-ratio: 54 / 86; border-radius: 0.7rem; background: var(--c); transform-origin: 50% 150%; transform: rotate(var(--r)); display: grid; place-items: center; box-shadow: 0 2px 6px oklch(10% 0.04 270 / 40%); }
+.fan img { inline-size: 3.4rem; block-size: 3.4rem; padding: 0.4rem; border-radius: 0.5rem; background: var(--screen); image-rendering: pixelated; }
+.tube { display: grid; align-content: space-between; gap: 2rem; padding: 1.75rem; border-radius: 1.5rem; background: var(--c); color: var(--ink); }
+.tube form, .tube > div:first-child { display: grid; gap: 0.75rem; }
+.tube h2 { font-size: 1.75rem; }
+.telly { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: 1.25rem; background: var(--screen); color: var(--c); }
+.telly svg { inline-size: 32%; block-size: auto; }
+.tube .field > span { color: inherit; font-weight: 550; }
+.tube input:not([type]) { color: var(--text); }
+.tube .button { background: var(--ink); color: var(--text); }
+.tube :focus-visible { outline-color: var(--ink); }
+
+/* Player */
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; padding: clamp(1.25rem, 3vw, 2.5rem); border-radius: 1.75rem; background: var(--raised); }
+.stage .mini { inline-size: min(100%, 23rem); block-size: auto; margin-inline: auto; }
+.stage > div { display: grid; gap: 1.25rem; }
+.stage h1 { font-size: 2.5rem; }
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.state span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.state svg { inline-size: 1.25rem; block-size: 1.25rem; }
+.loud { display: grid; grid-template-columns: auto 1fr 3.25rem; align-items: center; gap: 0.875rem; }
+.loud svg { inline-size: 1.4rem; block-size: 1.4rem; color: var(--muted); }
+.sleep { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.half { display: grid; align-content: start; gap: 1.1rem; padding: clamp(1.25rem, 2vw, 1.75rem); border-radius: 1.5rem; background: var(--raised); }
+.half.night { background: var(--rail); }
+.half header { display: flex; align-items: center; gap: 0.7rem; }
+.half header svg { inline-size: 1.6rem; block-size: 1.6rem; color: var(--yolk); }
+.half h3 { padding-block-start: 0.75rem; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.always { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.75rem 3rem; align-items: center; }
+
+/* Notices */
+#tray { position: fixed; inset-block-end: 1.25rem; inset-inline-end: 1.25rem; inline-size: min(100% - 2.5rem, 24rem); display: grid; gap: 0.6rem; z-index: 4; }
+.job, .toast { padding: 1rem 1.1rem; border-radius: 1.1rem; background: var(--well); display: grid; gap: 0.6rem; box-shadow: 0 6px 22px oklch(10% 0.04 270 / 45%); }
+.job + .job, .toast + .toast { margin-block-start: 0.6rem; }
+.job.done { grid-template-columns: 1fr auto auto; align-items: center; gap: 0.35rem; padding: 0.7rem 0.5rem 0.7rem 1.1rem; }
+.job input[type=range] { --groove: var(--rail); }
+.job .button { justify-self: start; background: var(--raised); }
+.job .button.quiet { background: none; }
+.toast { background: var(--text); color: var(--ink); }
+.toast .button { background: var(--ink); color: var(--text); }
+progress { appearance: none; inline-size: 100%; block-size: 0.5rem; border: 0; border-radius: 0.5rem; background: var(--rail); overflow: clip; }
+progress::-webkit-progress-bar { background: var(--rail); }
+progress::-webkit-progress-value { background: var(--yolk); }
+progress::-moz-progress-bar { background: var(--yolk); }
+.listen { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 0.75rem; }
+.listen strong { display: block; font-weight: 600; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.listen input[type=range] { block-size: 1.75rem; }
+dialog { inline-size: min(100% - 2rem, 32rem); max-block-size: 85dvh; padding: 1.75rem; border: 0; border-radius: 1.5rem; background: var(--raised); color: var(--text); box-shadow: 0 18px 50px oklch(10% 0.04 270 / 55%); opacity: 0; transition: opacity 160ms var(--ease), display 160ms allow-discrete, overlay 160ms allow-discrete; }
 dialog[open] { opacity: 1; }
 @starting-style { dialog[open] { opacity: 0; } }
-dialog::backdrop { background: oklch(15% 0.01 215 / 55%); }
-dialog form { display: grid; gap: 1rem; }
-.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); gap: 0.4rem; max-block-size: 18rem; overflow-y: auto; padding: 3px; }
-@media (width < 36rem) {
-  .track { grid-template-columns: auto auto 1fr auto; padding-block: 0.6rem 0.2rem; }
+dialog::backdrop { background: oklch(12% 0.04 270 / 70%); }
+dialog form { display: grid; gap: 1.1rem; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr)); gap: 0.5rem; max-block-size: 18rem; overflow-y: auto; margin: -4px; padding: 4px; }
+.icon-grid .pix { inline-size: 100%; block-size: auto; aspect-ratio: 1; }
+.bone { background: var(--raised); border-radius: 0.8rem; color: transparent; }
+
+@media (hover: hover) and (pointer: fine) {
+  .button:hover:not(:disabled) { background: color-mix(in oklch, var(--well), var(--text) 10%); }
+  .button.main:hover:not(:disabled) { background: var(--yolk-press); }
+  .button.quiet:hover:not(:disabled), .icon-button:hover:not(:disabled, .round) { background: var(--raised); color: var(--text); }
+  .tonight .button.main:hover, .tube .button:hover:not(:disabled), .toast .button:hover { background: color-mix(in oklch, var(--ink), var(--text) 12%); }
+  .tonight .button:not(.main):hover { background: color-mix(in oklch, var(--ink) 22%, transparent); }
+  nav a:hover:not([aria-current]) { color: var(--text); background: var(--page); }
+  .names :is(textarea, input):hover:not(:focus), .track input:not([type]):hover:not(:focus) { border-color: var(--line); }
+  .title:hover a { text-decoration: underline; text-underline-offset: 0.2em; }
+  .yoto.new:hover { border-color: var(--text); }
+  .track .late { opacity: 0; }
+  .track:is(:hover, :focus-within) .late { opacity: 1; }
+  .track:is(:hover, :focus-within) .late:disabled { opacity: 0.3; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .button, .icon-button { transition: transform 140ms var(--ease), background-color 140ms var(--ease); }
+  .cover img { transition: opacity 260ms var(--ease); }
+  .yoto, .title .cover { transition: transform 260ms var(--ease); }
+  .fan i { transition: transform 260ms var(--ease); }
+  .drop.over .fan i { transform: rotate(calc(var(--r) * 1.6)); }
+  @media (hover: hover) and (pointer: fine) {
+    .deck .yoto:hover { transform: translateY(-0.4rem) rotate(-0.8deg); }
+    .title:hover .cover { transform: translateY(-0.25rem); }
+  }
+}
+@media (width < 60rem) {
+  .rail { display: contents; }
+  .brand { display: inline-flex; margin: 1.1rem 1.25rem 0; }
+  .foot { position: absolute; inset-block-start: 0.85rem; inset-inline-end: 0.75rem; }
+  .device { display: none; }
+  nav { position: fixed; inset: auto 0 0; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.25rem; margin: 0; padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom)); background: var(--rail); border-block-start: 1px solid var(--line); z-index: 3; }
+  nav a { flex-direction: column; justify-content: center; gap: 0.2rem; min-block-size: 3.4rem; padding: 0.3rem; font-size: 0.875rem; line-height: 1.1; }
+  main { margin-inline-start: 0; padding-block: 1.5rem 9rem; }
+  :root { scroll-padding-block-end: 6rem; }
+  #tray { inset-block-end: calc(5rem + env(safe-area-inset-bottom)); }
+}
+@media (width < 48rem) {
+  h1 { font-size: 1.75rem; }
+  .tabs { display: flex; inline-size: 100%; }
+  .tabs button { flex: 1 1 auto; padding-inline: 0.3rem; font-size: 0.9375rem; }
+  .sleep .muted { inline-size: 100%; }
+  .sleep .button { flex: 1; padding-inline: 0.5rem; }
+  .row { grid-auto-columns: 8.75rem; gap: 1rem; }
+  .covers { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr)); }
+  .deck { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr)); gap: 1rem; }
+  .deck.few { grid-template-columns: 1fr 1fr; }
+  .deck.few .empty { grid-column: auto; }
+  .yoto { border-radius: 0.9rem; }
+  .yoto .label { padding: 0.65rem 0.75rem 0.7rem; }
+  .yoto .label > :first-child { font-size: 1rem; }
+  .ways, .stage, .halves { grid-template-columns: 1fr; }
+  .drop { min-block-size: 22rem; }
+  .stage .mini { inline-size: min(100%, 15rem); }
+  .sheet { grid-template-columns: 1fr; }
+  .side { position: static; grid-template-columns: 8.5rem 1fr; align-items: end; gap: 1rem; }
+  .side > .note { grid-column: 1 / -1; }
+  .side .swap { inset-block-end: 0.25rem; inset-inline-end: 0.25rem; }
+  .side .button { padding-inline: 0.5rem; }
+  .track { grid-template-columns: auto auto 1fr auto; gap: 0 0.6rem; padding-block: 0.6rem 0.3rem; }
+  .track > .pix { grid-row: 1 / 3; grid-column: 2; }
+  .track > .hit, .track > .place { grid-row: 1 / 3; grid-column: 1; }
   .track > input { grid-column: 3 / -1; }
   .track .meta { grid-column: 3; padding-inline-start: 0.55rem; }
   .track .move { grid-column: 4; }
-  nav { order: 3; inline-size: 100%; margin: 0; justify-content: space-between; }
-  nav a { padding-inline: 0.6rem; }
-  .bar { justify-content: space-between; }
+  .search .button, .search .language { flex: 1 1 7rem; }
+}
+@media (width < 34rem) {
+  .tonight { grid-template-columns: 1fr; }
+  .tonight .cover { inline-size: 100%; aspect-ratio: 4 / 3; }
 }
 </style>
 </head>
 <body>
-<header><div class="bar">
+<header class="rail">
   <a class="brand" href="/"><img src="/icon.png" alt="">Yoto</a>
   <nav aria-label="Main"></nav>
-  <button class="button quiet" id="account" hidden></button>
-</div></header>
+  <div class="foot"><a id="device" class="device" href="/?view=player" hidden></a><button class="button quiet" id="account" hidden></button></div>
+</header>
 <main id="main"></main>
 <div id="tray"><div id="toasts" role="status"></div><div id="player" hidden></div><div id="jobs"></div></div>
 <dialog id="dialog"></dialog>
@@ -165,8 +363,14 @@ function h(tag, props = {}, ...kids) {
   return el
 }
 const SVG = {
-  up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>',
-  play: '<path d="M7 4.5v15l12-7.5z"/>',
+  up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  play: '<path d="M7 4.5v15l12-7.5z"/>', pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  find: '<circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/>', files: '<path d="M20.5 15v3a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18v-3M16.5 8 12 3.5 7.500 8M12 3.500V15"/>',
+  library: '<rect x="9" y="3.500" width="11.500" height="17" rx="2.500"/><path d="M5.500 6v12"/>', player: '<rect x="3.500" y="3.500" width="17" height="17" rx="4.500"/><rect x="8" y="8" width="8" height="8" rx="1.500"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>', moon: '<path d="M20.500 14.300A8.800 8.800 0 0 1 9.700 3.500a8.800 8.800 0 1 0 10.800 10.800z"/>',
+  quiet: '<path d="M11 5 6.500 9H3v6h3.500L11 19z"/>', loud: '<path d="M11 5 6.500 9H3v6h3.500L11 19zM15.500 9a4.200 4.200 0 0 1 0 6M18.500 6a8.500 8.500 0 0 1 0 12"/>',
+  battery: '<rect x="2.500" y="7" width="16" height="10" rx="2.500"/><path d="M21.500 10.500v3"/>', picture: '<rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="9" cy="10" r="1.500"/><path d="m20.500 15.500-4.500-4.500-8.500 8.500"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', online: '<path d="M5 12.500a10 10 0 0 1 14 0M8.300 16a5.200 5.200 0 0 1 7.400 0M12 19.500h.01"/>', offline: '<path d="M4 4l16 16M8.300 16a5.200 5.200 0 0 1 7.400 0M12 19.500h.01M5 12.500a10 10 0 0 1 4.500-2.600M14.500 9.900a10 10 0 0 1 4.500 2.600"/>',
 }
 function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -190,7 +394,7 @@ async function api(path, body) {
 }
 
 function toast(text, action, run) {
-  const el = h('div.toast', {}, h('div.row-head', {}, h('span', {}, text), action && h('button.button', { style: 'color:var(--text)', onclick: () => { el.remove(); run() } }, action)))
+  const el = h('div.toast', {}, h('div.row-head', {}, h('span', {}, text), action && h('button.button', { onclick: () => { el.remove(); run() } }, action)))
   $('#toasts').append(el)
   setTimeout(() => el.remove(), 7000)
 }
@@ -215,7 +419,8 @@ addEventListener('beforeunload', e => { if (dirty) e.preventDefault() })
 async function render() {
   const q = query(), view = q.view || 'find', mine = ++visit
   const tab = { plan: q.draft && !q.draft.startsWith('audio-') && q.draft !== 'radio' ? 'files' : 'find', playlist: 'library' }[view] || view
-  $('nav').replaceChildren(...NAV.map(([id, text]) => h('a', { ...link({ view: id }), 'aria-current': id === tab ? 'page' : null }, text)))
+  $('nav').replaceChildren(...NAV.map(([id, text]) => h('a', { ...link({ view: id }), 'aria-current': id === tab ? 'page' : null }, icon(id), text)))
+  document.title = `${NAV.find(n => n[0] === tab)?.[1] || 'Yoto'} · Yoto`
   const slow = setTimeout(() => { if (mine === visit) main.replaceChildren(h('p.muted', { role: 'status' }, 'Loading')) }, 250)
   const show = (...kids) => { clearTimeout(slow); if (mine === visit) main.replaceChildren(...kids.flat().filter(Boolean)) }
   try { await PAGES[view](q, show, () => mine === visit) }
@@ -224,7 +429,7 @@ async function render() {
 }
 function problem(e) {
   return e.signIn
-    ? h('div.empty', {}, h('h1', {}, 'Sign in to Yoto'), h('p.muted', {}, 'Your playlists and player come from your Yoto account.'), h('button.button.main', { onclick: () => signIn().then(render, show => 0) }, 'Sign in'))
+    ? h('section.stage', {}, h('div', {}, mini()), h('div', { style: 'justify-items:start' }, h('h1', {}, 'Sign in to Yoto'), h('p.muted', {}, 'Your playlists and player come from your Yoto account.'), h('button.button.main.big', { onclick: () => signIn().then(render, () => {}) }, 'Sign in')))
     : h('div.empty', { role: 'alert' }, h('h1', {}, "That didn't load"), h('p.muted', {}, e.message), h('button.button', { onclick: render }, 'Try again'))
 }
 
@@ -236,6 +441,42 @@ function account() {
     if (!state.signed_in) return signIn().then(render, () => {})
     await api('logout', {}); state.signed_in = false; account(); render()
   }
+  device()
+}
+
+// The player, drawn: its screen, its two knobs, and the card that's in it
+const COLOURS = ['78% 0.13 35', '88% 0.14 92', '82% 0.14 142', '84% 0.09 185', '80% 0.1 235', '78% 0.1 300', '82% 0.1 355', '82% 0.13 62']
+const colour = text => { let n = 7; for (const c of text || '') n = (n * 31 + c.codePointAt(0)) >>> 0; return `--c:oklch(${COLOURS[n % COLOURS.length]})` }
+let drawn = 0
+function mini(card) {
+  const id = 'mini' + ++drawn, s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  s.setAttribute('viewBox', '0 0 260 236'); s.setAttribute('class', 'mini'); s.setAttribute('aria-hidden', 'true')
+  s.innerHTML = `<clipPath id="${id}"><rect x="78" y="4" width="104" height="60" rx="9"/></clipPath>
+    ${card ? `<g clip-path="url(#${id})"><rect x="78" y="4" width="104" height="60" style="${colour(card.title)};fill:var(--c)"/><image x="78" y="4" width="104" height="104" preserveAspectRatio="xMidYMid slice"/></g>` : ''}
+    <rect x="6" y="84" width="40" height="78" rx="14" fill="oklch(70% 0.18 38)"/><rect x="214" y="84" width="40" height="78" rx="14" fill="oklch(70% 0.18 38)"/>
+    <path d="M12 104h12M12 116h12M12 128h12M12 140h12M236 104h12M236 116h12M236 128h12M236 140h12" stroke="oklch(58% 0.17 36)" stroke-width="3" stroke-linecap="round"/>
+    <rect x="28" y="34" width="204" height="198" rx="40" fill="oklch(95.5% 0.014 90)"/><path d="M28 176v16a40 40 0 0 0 40 40h124a40 40 0 0 0 40-40v-16a40 40 0 0 1-40 40H68a40 40 0 0 1-40-40z" fill="oklch(87% 0.022 85)"/>
+    <rect x="68" y="34" width="124" height="9" rx="4.500" fill="oklch(40% 0.03 270)"/>
+    <rect x="70" y="70" width="120" height="120" rx="20" fill="oklch(14% 0.02 270)"/><image href="/icon.png" x="80" y="80" width="100" height="100" style="image-rendering:pixelated"/>`
+  if (card?.cover) s.querySelector('image').setAttribute('href', card.cover)
+  return s
+}
+const live = { at: 0 }
+async function device() {
+  const el = $('#device')
+  if (!state.signed_in) { el.hidden = true; live.at = 0; return }
+  if (Date.now() - live.at < 120000) return
+  live.at = Date.now()
+  try {
+    const p = (await api('players'))[0]
+    if (!p) return
+    const draw = text => el.replaceChildren(mini(), h('span', {}, h('strong', {}, p.name), h('span.muted.small', {}, text)))
+    Object.assign(el, link({ view: 'player' })); el.onclick = link({ view: 'player' }).onclick
+    draw(p.online ? 'Online' : 'Offline'); el.hidden = false
+    if (!p.online) return
+    const st = await api('status?' + new URLSearchParams({ id: p.deviceId }))
+    if (st.batteryLevel != null) draw(`Battery ${st.batteryLevel}%`)
+  } catch { live.at = 0 }
 }
 function signIn() {
   return new Promise((done, fail) => {
@@ -265,19 +506,60 @@ function ask(...kids) { dialog.returnValue = ''; dialog.replaceChildren(h('form'
 // Listening before sending
 function listen(t) {
   const box = $('#player')
-  const local = !/^https?:/.test(t.src)
-  const url = (local ? '/audio?src=' + encodeURIComponent(t.src) : t.src) + (t.start ? `#t=${t.start},${t.end}` : '')
-  const sound = h('audio', { controls: true, autoplay: true, src: url, onerror: () => { say.textContent = `${t.title}: this won't play here.` } })
-  const say = h('span', {}, t.title)
-  box.replaceChildren(h('div.job', {}, h('div.row-head', {}, say, h('button.icon-button', { 'aria-label': 'Stop listening', onclick: () => { sound.pause(); box.hidden = true } }, icon('x'))), sound))
+  box.querySelector('audio')?.pause()
+  const url = (/^https?:/.test(t.src) ? t.src : '/audio?src=' + encodeURIComponent(t.src)) + (t.start ? `#t=${t.start},${t.end}` : '')
+  const from = t.start || 0, sound = h('audio', { autoplay: true, src: url })
+  const note = h('span.muted.small.num', { role: 'status' }, 'Loading')
+  const until = () => t.end || (Number.isFinite(sound.duration) ? sound.duration : 0)
+  const bar = h('input', { type: 'range', 'aria-label': 'Position', min: '0', max: '1000', value: '0', oninput: () => { sound.currentTime = from + bar.value / 1000 * (until() - from); fill(bar) } })
+  const toggle = h('button.icon-button.round.main.solid', { onclick: () => sound.paused ? sound.play() : sound.pause() })
+  const look = () => { toggle.replaceChildren(icon(sound.paused ? 'play' : 'pause')); toggle.setAttribute('aria-label', sound.paused ? 'Play' : 'Pause') }
+  sound.onplay = sound.onpause = look
+  sound.onerror = () => { note.textContent = "This won't play here."; toggle.disabled = true }
+  sound.ontimeupdate = () => {
+    const length = until() - from, now = Math.max(0, sound.currentTime - from)
+    bar.hidden = !(length > 0)
+    if (length > 0) { bar.value = now / length * 1000; fill(bar) }
+    note.textContent = length > 0 ? `${clock(now)} of ${clock(length)}` : clock(now)
+  }
+  bar.hidden = true; look()
+  box.replaceChildren(h('div.job', {}, h('div.listen', {}, toggle, h('div', {}, h('strong', {}, t.title), note), h('button.icon-button', { 'aria-label': 'Stop listening', onclick: () => { sound.pause(); box.hidden = true; box.replaceChildren() } }, icon('x'))), bar, sound))
   box.hidden = false
 }
+const fill = s => { s.style.setProperty('--at', (s.value - s.min) / (s.max - s.min) * 100 + '%'); return s }
 
-function art(src) {
-  const img = h('img.art', { alt: '', loading: 'lazy', src: src || '/icon.png', onerror: () => { img.src = '/icon.png'; img.onerror = null } })
-  return img
+// Pixel pictures for anything without a cover, in the style of the player's own screen
+const PIXELS = [
+  '..XXX.....XXX.....XXX......XXX......XXX......XXXX...X..XXXXXXX...XXXXX...........',
+  '....X........X.......XXX...XXXXXXXXX.XXXXXXX...XXXXX....XXXXX...XXX.XXX..X.....X.',
+  '..........XX...XX.XXXX.XXXXXXXXXXXXXXXXXXXXXX.XXXXXXX...XXXXX.....XXX.......X....',
+  '...XXXXXX...XXXXXX...X....X...X....X...X....X.XXX..XXXXXXX.XXXXXXXX.XXXX.XX...XX.',
+  'X.......XXX.....XXXXXXXXXXXXXXXXXXXXXX.XXX.XXXXXXXXXXXXXXX.XXXX.XXXXXXX...XXXXX..',
+  '....X........XX.......XXX......XXXX.....X....XXXXXXXXX.XXXXXXX...XXXXX...........',
+  '....X.......XXX.....XXXXX.....XXX.....XXXXX...XXXXXXX.XXXXXXXXX....X........X....',
+]
+const PLAY = '..X........XXX......XXXX.....XXXXX....XXXXXX...XXXXX....XXXX.....XXX......X......'
+function pixels(text, drawing) {
+  let n = 3; for (const c of text || '') n = (n * 33 + c.codePointAt(0)) >>> 0
+  const s = icon('x')
+  s.setAttribute('viewBox', '0 0 9 9'); s.setAttribute('fill', 'currentColor'); s.setAttribute('stroke', 'none'); s.setAttribute('shape-rendering', 'crispEdges')
+  s.innerHTML = [...drawing || PIXELS[((n ^ n >>> 9 ^ n >>> 18) >>> 0) % PIXELS.length]].map((c, i) => c === 'X' ? `<rect x="${i % 9}" y="${i / 9 | 0}" width="1.02" height="1.02"/>` : '').join('')
+  return s
+}
+function cover(title, src, plain) {
+  const img = src && h('img', { alt: '', loading: 'lazy', decoding: 'async' })
+  if (img) {
+    let tries = 0
+    img.onload = () => {
+      img.classList.add('in')
+      if (src.startsWith('/art?') && img.naturalWidth <= 200 && tries++ < 6) setTimeout(() => { if (img.isConnected) img.src = `${src}&try=${tries}` }, 4000)
+    }
+    img.onerror = () => img.remove(); img.src = src
+  }
+  return h('div.cover' + (plain ? '.blank' : ''), { style: colour(title) }, plain ? pixels(title) : h('span', { 'aria-hidden': 'true' }, title), img)
 }
 const pixel = (src, instead) => { const img = h('img', { alt: '', src, onerror: () => img.replaceWith(instead) }); return img }
+const numbered = n => pixel(`/pixel/${n}.png`, String(n))
 const coverUrl = c => c?.startsWith('embedded:') ? '/cover?src=' + encodeURIComponent(c.slice(9)) : c
 
 // Drafts survive a reload
@@ -301,39 +583,76 @@ const KINDS = {
   podcasts: ['Podcasts', 'Podcasts', 'Show name or feed address', 'Stories for kids'],
   radio: ['Radio', 'Radio stations', 'Station name or address', 'Kids stations'],
 }
+function title(i, to) {
+  return h('li.title', {}, cover(i.title, i.cover), h('a', link(to), i.title), h('span.muted.small', {}, i.author),
+    h('span.muted.small.num', {}, [i.duration && clock(i.duration), i.episodes && count(i.episodes, 'episode'), i.explicit && 'explicit'].filter(Boolean).join(', ')))
+}
+function shelfRow(name, items) {
+  const row = h('ul.row', {}, items.map(i => title(i, { view: 'plan', book: i.id })))
+  const step = (glyph, text, d) => h('button.icon-button', { 'aria-label': `${text} ${name.toLowerCase()}`, onclick: () => row.scrollBy({ left: d * row.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, icon(glyph))
+  const back = step('left', 'Earlier in', -1), on = step('right', 'More in', 1)
+  const ends = () => { back.disabled = row.scrollLeft < 4; on.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 4; back.hidden = on.hidden = back.disabled && on.disabled }
+  row.addEventListener('scroll', ends, { passive: true }); new ResizeObserver(ends).observe(row)
+  return h('section.shelf', {}, h('div.row-head', {}, h('h2', {}, name), h('div', { style: 'display:flex' }, back, on)), row)
+}
+async function bookshelves(results, current) {
+  results.replaceChildren(h('div.tonight.bone', { style: 'block-size:19rem', role: 'status' }, 'Loading'))
+  const shelves = await api('shelves')
+  if (!current()) return
+  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000), first = shelves[0].items, pick = first[day % first.length], open = { view: 'plan', book: pick.id }
+  const sample = h('button.button.big.solid', { onclick: async () => {
+    sample.disabled = true
+    try { const b = await api('book?' + new URLSearchParams({ id: pick.id })); if (current()) listen(b.tracks[0]) } catch (e) { toast(e.message) }
+    sample.disabled = false
+  } }, icon('play'), 'Listen')
+  results.replaceChildren(
+    h('section.tonight', { style: colour(pick.title), 'aria-label': 'A story for tonight' }, cover(pick.title, pick.cover, true), h('div', {}, h('h2', {}, pick.title),
+      h('p', {}, h('strong', {}, pick.author), h('br'), [clock(pick.duration), pick.reader && `read by ${pick.reader}`].filter(Boolean).join(', ')), pick.about && h('p', {}, pick.about),
+      h('div.buttons', {}, h('a.button.main.big', link(open), 'Add to Yoto'), sample))),
+    ...shelves.map(s => shelfRow(s.title, s.items.filter(i => i !== pick))))
+  results.firstChild.style.marginBlockEnd = '2.5rem'
+}
+
+function bigName(value, limit, then, typing) {
+  const box = h('textarea', { 'aria-label': 'Playlist name', rows: 1, maxLength: limit, spellcheck: false,
+    onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); box.blur() } },
+    oninput: () => { if (/\n/.test(box.value)) box.value = box.value.replace(/\s*\n\s*/g, ' '); typing?.(box.value) },
+    onchange: () => { box.value = box.value.trim() || value; value = box.value; then?.(value) } })
+  box.value = value
+  return box
+}
 
 const PAGES = {
   async find(q, show, current) {
     const kind = q.kind || 'books', language = q.language || localStorage.language || 'english'
-    const [, title, label, shelf] = KINDS[kind]
+    const [, , label, shelf] = KINDS[kind]
     const set = (more, replace) => go({ view: 'find', kind, ...(q.q ? { q: q.q } : {}), ...(kind === 'books' ? { language } : {}), ...more }, replace)
-    const box = h('input', { type: 'search', name: 'q', value: q.q || '', autocomplete: 'off' })
+    const box = h('input', { type: 'search', name: 'q', value: q.q || '', autocomplete: 'off', placeholder: label, 'aria-label': label })
     const results = h('div', { 'aria-live': 'polite' }, h('p.muted', {}, 'Searching'))
     show(
-      h('div.row-head', {}, h('h1', {}, title), h('div.tabs', { role: 'group', 'aria-label': 'What to find' }, Object.entries(KINDS).map(([k, v]) => h('button', { 'aria-pressed': String(k === kind), onclick: () => go({ view: 'find', kind: k }) }, v[0])))),
-      h('form.search', { onsubmit: e => { e.preventDefault(); const text = box.value.trim(); go(kind === 'podcasts' && isAddress(text) ? { view: 'plan', feed: text } : { view: 'find', kind, language, q: text }) } },
-        h('label.field.grow', {}, h('span', {}, label), box),
-        kind === 'books' && h('label.field', {}, h('span', {}, 'Language'), h('select', { onchange: e => { localStorage.language = e.target.value; set({ language: e.target.value }) } }, Object.entries(LANGS).map(([k, v]) => h('option', { value: k, selected: k === language }, v)))),
+      h('div.row-head', {}, h('h1', {}, 'Find a story'), h('div.tabs', { role: 'group', 'aria-label': 'What to find' }, Object.entries(KINDS).map(([k, v]) => h('button', { 'aria-pressed': String(k === kind), onclick: () => go({ view: 'find', kind: k }) }, v[0])))),
+      h('form.search', { role: 'search', onsubmit: e => { e.preventDefault(); const text = box.value.trim(); go(kind === 'podcasts' && isAddress(text) ? { view: 'plan', feed: text } : { view: 'find', kind, language, q: text }) } },
+        h('div.seek', {}, icon('find'), box),
+        kind === 'books' && h('div.language', {}, h('select', { 'aria-label': 'Language', onchange: e => { localStorage.language = e.target.value; set({ language: e.target.value }) } }, Object.entries(LANGS).map(([k, v]) => h('option', { value: k, selected: k === language }, v)))),
         h('button.button.main', {}, 'Search')),
       results)
+    try { if (kind === 'books' && !q.q && language === 'english') return await bookshelves(results, current) } catch (e) { results.replaceChildren(problem(e)); return }
     let page = 1, seen = 0
-    const list = h('ul.cards')
-    const foot = h('div.buttons')
+    const list = h(kind === 'radio' ? 'ul.cards' : 'ul.covers')
+    const foot = h('div.buttons', { style: 'margin-block-start:1.75rem' })
     const load = async () => {
       const r = kind === 'radio' && isAddress(q.q) ? { total: 1, items: [await api('station?' + new URLSearchParams({ url: q.q }))] } : await api('search?' + new URLSearchParams({ kind, q: q.q || '', language, page }))
       if (!current()) return
       seen += r.items.length
-      list.append(...r.items.map(i => h('li.card', {}, art(i.cover), h('div.body', {},
-        kind === 'radio' ? h('strong', {}, i.title) : h('a', link(kind === 'books' ? { view: 'plan', book: i.id } : { view: 'plan', feed: i.id }), i.title),
-        h('span.muted.small', {}, i.author),
-        h('span.muted.small', {}, [i.duration && clock(i.duration), i.reader && `read by ${i.reader}`, i.episodes && count(i.episodes, 'episode'), i.explicit && 'explicit'].filter(Boolean).join(', '))),
-        kind === 'radio' && h('div.buttons', {}, h('button.icon-button', { 'aria-label': `Listen to ${i.title}`, onclick: () => listen({ title: i.title, src: i.id }) }, icon('play')), radioButton(i)))))
+      list.append(...r.items.map(i => kind === 'radio'
+        ? h('li.card', {}, cover(i.title, i.cover, true), h('div.body', {}, h('strong', {}, i.title), h('span.muted.small', {}, i.author)),
+          h('div.buttons', {}, h('button.icon-button.solid', { 'aria-label': `Listen to ${i.title}`, onclick: () => listen({ title: i.title, src: i.id }) }, icon('play')), radioButton(i)))
+        : title(i, kind === 'books' ? { view: 'plan', book: i.id } : { view: 'plan', feed: i.id })))
       if (page === 1) results.replaceChildren(...(seen
-        ? [h('h2', { style: 'margin-block-end:.75rem' }, q.q ? `${count(r.total, 'result')} for “${q.q}”` : shelf), kind === 'radio' ? radioBar() : '', list, foot]
-        : [h('div.empty', {}, h('p', {}, `Nothing found for “${q.q}”${kind === 'books' && language !== 'any' ? ` in ${LANGS[language]}` : ''}.`), h('p.muted', {}, kind === 'books' ? 'Only books that are out of copyright are here, so recent ones are missing.' : 'Check the spelling, or try fewer words.'),
+        ? [h('h2', { style: 'margin-block-end:1.1rem' }, q.q ? `${count(r.total, 'result')} for “${q.q}”` : shelf), kind === 'radio' ? radioBar() : '', list, foot]
+        : [h('div.empty', {}, h('h2', {}, `Nothing found for “${q.q}”${kind === 'books' && language !== 'any' ? ` in ${LANGS[language]}` : ''}`), h('p.muted', {}, kind === 'books' ? 'Only books that are out of copyright are here, so recent ones are missing.' : 'Check the spelling, or try fewer words.'),
           h('div.buttons', {}, kind === 'books' && language !== 'any' && h('button.button', { onclick: () => set({ language: 'any' }) }, 'Search every language'), h('button.button', { onclick: () => go({ view: 'find', kind }) }, 'Clear search')))]))
-      foot.replaceChildren(seen < r.total && kind === 'books' ? h('button.button', { onclick: async e => { e.target.disabled = true; page++; try { await load() } catch (x) { page--; e.target.disabled = false; toast(x.message) } } }, `Show more (${seen} of ${r.total.toLocaleString('en')})`) : h('p.muted.small', {}, `That's all ${seen}.`))
-      foot.style.marginBlockStart = '1rem'
+      foot.replaceChildren(...(seen < r.total && kind === 'books' ? [h('button.button', { onclick: async e => { e.target.disabled = true; page++; try { await load() } catch (x) { page--; e.target.disabled = false; toast(x.message) } } }, 'Show more'), h('span.muted.small.num', { style: 'align-self:center' }, `${seen} of ${r.total.toLocaleString('en')}`)] : []))
     }
     try { await load() } catch (e) { results.replaceChildren(problem(e)) }
   },
@@ -361,11 +680,12 @@ const PAGES = {
     const zone = h('div.drop', {
       ondragover: e => { e.preventDefault(); zone.classList.add('over') }, ondragleave: () => zone.classList.remove('over'),
       ondrop: async e => { e.preventDefault(); zone.classList.remove('over'); take(await dropped(e.dataTransfer)) },
-    }, h('h2', {}, 'Drop an audiobook, songs or a folder here'), h('p.muted', {}, 'One long file is split into its chapters. Several files become one track each.'),
-      h('div.buttons', {}, h('button.button.main', { onclick: () => one.click() }, 'Choose files'), h('button.button', { onclick: () => folder.click() }, 'Choose a folder')), one, folder, status)
-    const link = h('input', { name: 'link', autocomplete: 'off', placeholder: 'https://www.youtube.com/watch?v=' }), get = h('button.button', {}, 'Get audio')
-    const said = h('p.muted', { role: 'status' })
-    const video = h('form.search', { onsubmit: async e => {
+    }, h('div.fan', { 'aria-hidden': 'true' }, [['-22deg', 2, 4], ['22deg', 3, 0], ['0deg', 1, 1]].map(([r, n, c]) => h('i', { style: `--r:${r};--c:oklch(${COLOURS[c]})` }, h('img', { src: `/pixel/${n}.png`, alt: '' })))),
+      h('h2', {}, 'Drop an audiobook, songs or a folder here'), h('p.muted', {}, 'One long file is split into its chapters. Several files become one track each.'),
+      h('div.buttons', { style: 'justify-content:center' }, h('button.button.main', { onclick: () => one.click() }, 'Choose files'), h('button.button', { onclick: () => folder.click() }, 'Choose a folder')), one, folder, status)
+    const link = h('input', { name: 'link', autocomplete: 'off', placeholder: 'youtube.com/watch?v=' }), get = h('button.button.big', {}, 'Get audio')
+    const said = h('p', { role: 'status' })
+    const video = h('form', { onsubmit: async e => {
       e.preventDefault()
       if (!link.value.trim() || get.disabled) return
       const session = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
@@ -375,8 +695,8 @@ const PAGES = {
         if (current()) go({ view: 'plan', draft: session })
       } catch (x) { said.textContent = x.message }
       get.disabled = false
-    } }, h('label.field.grow', {}, h('span', {}, 'YouTube link, Creative Commons or your own channel'), link), get)
-    show(h('h1', {}, 'My files'), zone, video, said)
+    } }, h('label.field', {}, h('span', {}, 'YouTube link'), link), get, said)
+    show(h('h1', {}, 'My files'), h('div.ways', {}, zone, h('section.tube', { style: `--c:oklch(${COLOURS[0]})` }, h('div', {}, h('h2', {}, 'From YouTube'), h('p', {}, 'Videos marked Creative Commons, or on your own channel.')), h('div.telly', { 'aria-hidden': 'true' }, pixels(null, PLAY)), video)))
   },
 
   async plan(q, show, current) {
@@ -389,11 +709,12 @@ const PAGES = {
     }
     if (!current()) return
     const save = () => drafts.set(key, plan)
-    const list = h('ol.tracks'), total = h('p.muted'), send = h('button.button.main', {}, 'Send to Yoto')
+    const list = h('ol.tracks'), total = h('p.muted'), send = h('button.button.main.big', {}, 'Send to Yoto')
     const chosen = () => plan.tracks.filter(t => !t.off)
     const sums = () => {
       const c = chosen(), time = c.reduce((s, t) => s + (t.duration || 0), 0), size = c.some(t => t.stream) ? 0 : c.reduce((s, t) => s + (t.size || 0), 0)
       total.textContent = [count(c.length, 'track'), time && clock(time), c.length > 100 && `needs ${Math.ceil(c.length / 100)} cards`, size > 475e6 && 'made smaller to fit the card'].filter(Boolean).join(', ')
+      length.textContent = time ? clock(time) : count(c.length, 'track')
       send.disabled = !c.length
       save()
     }
@@ -403,14 +724,14 @@ const PAGES = {
         if (!t.off) n++
         if (!t.off && t.moving && plan.moving?.[n - 1]) { t.icon = plan.moving[n - 1].mediaId; t.iconUrl = plan.moving[n - 1].url }
         const move = d => { plan.tracks.splice(i + d, 0, plan.tracks.splice(i, 1)[0]); draw([i + d, d]) }
-        const pix = h('button.pix', { type: 'button', 'aria-label': `Change icon for ${t.title}`, disabled: !!t.off, onclick: () => pickIcon(t, draw) }, t.off ? '' : t.iconUrl ? pixel(t.iconUrl, String(n)) : String(n))
+        const pix = h('button.pix', { type: 'button', 'aria-label': `Change icon for ${t.title}`, disabled: !!t.off, onclick: () => pickIcon(t, draw) }, t.off ? '' : t.iconUrl ? pixel(t.iconUrl, numbered(n)) : numbered(n))
         return h('li.track', { class: 'track' + (t.off ? ' off' : '') },
           h('label.hit', {}, h('input', { type: 'checkbox', checked: !t.off, 'aria-label': `Include ${t.title}`, onchange: e => { t.off = !e.target.checked; draw() } })), pix,
           h('input', { value: t.title, 'aria-label': 'Track title', onchange: e => { t.title = e.target.value.trim() || t.title; e.target.value = t.title; save() } }),
           h('span.meta.muted.small.num', {}, [t.date, t.duration ? clock(t.duration) : null, t.explicit && 'explicit'].filter(Boolean).join(', ')),
-          h('div.move', {}, h('button.icon-button', { 'aria-label': `Listen to ${t.title}`, onclick: () => listen(t) }, icon('play')),
-            h('button.icon-button', { 'aria-label': `Move ${t.title} up`, 'data-m': `${i}:-1`, disabled: !i, onclick: () => move(-1) }, icon('up')),
-            h('button.icon-button', { 'aria-label': `Move ${t.title} down`, 'data-m': `${i}:1`, disabled: i === plan.tracks.length - 1, onclick: () => move(1) }, icon('down'))))
+          h('div.move', {}, h('button.icon-button.solid', { 'aria-label': `Listen to ${t.title}`, onclick: () => listen(t) }, icon('play')),
+            h('button.icon-button.late', { 'aria-label': `Move ${t.title} up`, 'data-m': `${i}:-1`, disabled: !i, onclick: () => move(-1) }, icon('up')),
+            h('button.icon-button.late', { 'aria-label': `Move ${t.title} down`, 'data-m': `${i}:1`, disabled: i === plan.tracks.length - 1, onclick: () => move(1) }, icon('down'))))
       }))
       if (focus) list.querySelector(`[data-m="${focus[0]}:${focus[1]}"]`)?.focus()
       sums()
@@ -444,7 +765,8 @@ const PAGES = {
       try { times = JSON.parse(await f.text()) } catch { toast(`${f.name} isn't a JSON file.`); return }
       resplit('times', times)
     })
-    const cover = h('div', {}, art(plan.thumb || coverUrl(plan.cover)))
+    const face = h('div.yoto'), length = h('span.num')
+    const paint = () => { face.setAttribute('style', colour(plan.title)); face.replaceChildren(cover(plan.title, plan.thumb || coverUrl(plan.cover), true), h('div.label', {}, h('strong', {}, plan.title), length), h('button.icon-button.round.swap', { 'aria-label': 'Change cover', title: 'Change cover', onclick: () => coverFile.click() }, icon('picture'))) }
     const coverFile = chooser({ accept: PICTURES, 'aria-label': 'Cover picture' }, async ([f]) => {
       try {
         const session = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
@@ -452,7 +774,7 @@ const PAGES = {
         if (!r.ok) throw new Error(got.error)
         if (!(await fetch(coverUrl('embedded:' + got.path))).ok) throw new Error(`${f.name} isn't a picture this can read.`)
         plan.cover = 'embedded:' + got.path; delete plan.thumb; save()
-        cover.replaceChildren(art(coverUrl(plan.cover)))
+        paint()
       } catch (e) { toast(e.message) }
     })
     const saveFiles = () => {
@@ -464,19 +786,20 @@ const PAGES = {
       }, { once: true })
     }
     const flip = on => { plan.tracks.forEach(t => { t.off = !on }); draw() }
+    const more = [
+      plan.trim !== undefined && plan.source && h('label.check', {}, 'Cut the LibriVox announcements', h('input.switch', { type: 'checkbox', checked: plan.trim, onchange: e => { plan.trim = e.target.checked; save() } })),
+      single && h('label.field', {}, h('span', {}, 'Split into tracks'), split),
+      plan.kind === 'podcast' && h('label.check', {}, 'Skip tracking redirects', h('input.switch', { type: 'checkbox', checked: !!plan.direct, onchange: e => { plan.direct = e.target.checked; save() } })),
+      plan.tracks.some(t => t.stream) && h('p.muted', { style: 'align-self:center' }, 'Streams, so the player needs Wi-Fi.')].filter(Boolean)
+    const tool = (text, run) => h('button.button.quiet', { onclick: run }, text)
+    const heading = plan.kind === 'radio' ? 'Stations' : plan.kind === 'podcast' ? 'Episodes' : 'Tracks'
     show(h('div.sheet', {},
-      h('div.side', {}, cover, h('div.buttons', {}, h('button.button', { onclick: () => coverFile.click() }, 'Change cover'), coverFile),
-        h('label.field', {}, h('span', {}, 'Playlist name'), h('input', { value: plan.title, maxlength: '130', onchange: e => { plan.title = e.target.value.trim() || plan.title; e.target.value = plan.title; save() } })),
-        h('label.field', {}, h('span', {}, 'Author'), h('input', { value: plan.author || '', onchange: e => { plan.author = e.target.value; save() } })),
-        plan.reader && h('p.muted.small', {}, `Read by ${plan.reader}`),
-        plan.trim !== undefined && plan.source && h('label.check', {}, h('input', { type: 'checkbox', checked: plan.trim, onchange: e => { plan.trim = e.target.checked; save() } }), 'Cut the LibriVox announcements'),
-        single && h('label.field', {}, h('span', {}, 'Split into tracks'), split), single && timesFile,
-        plan.kind === 'podcast' && h('label.check', {}, h('input', { type: 'checkbox', checked: !!plan.direct, onchange: e => { plan.direct = e.target.checked; save() } }), 'Skip tracking redirects'),
-        plan.kind === 'podcast' && h('p.muted.small', {}, 'Episodes stream, so the player needs Wi-Fi.'),
-        plan.kind === 'radio' && h('p.muted.small', {}, 'Stations stream live, so the player needs Wi-Fi.'),
-        h('div.buttons', {}, send, !plan.tracks.some(t => t.stream) && h('button.button', { onclick: saveFiles }, 'Save as files'))),
-      h('div.wide', {}, h('div.row-head', {}, h('div', {}, h('h1', {}, plan.kind === 'radio' ? 'Stations' : plan.kind === 'podcast' ? 'Episodes' : 'Tracks'), total),
-        h('div.buttons', {}, h('button.button.quiet', { onclick: () => flip(true) }, 'All'), h('button.button.quiet', { onclick: () => flip(false) }, 'None'), h('button.button.quiet', { onclick: () => { plan.tracks.reverse(); draw() } }, 'Reverse'), h('button.button.quiet', { onclick: () => pickIcons(plan, draw) }, 'Icons'))), list)))
+      h('div.side', {}, face, coverFile, single && timesFile, h('div.do', {}, send, !plan.tracks.some(t => t.stream) && h('button.button', { onclick: saveFiles }, 'Save as files'))),
+      h('div.wide', {}, h('div.names', {}, bigName(plan.title, 130, t => { plan.title = t; paint(); sums() }),
+        h('input', { value: plan.author || '', 'aria-label': 'Author', placeholder: 'Author', onchange: e => { plan.author = e.target.value; save() } }), plan.reader && h('p.muted', {}, `Read by ${plan.reader}`)),
+        more.length > 0 && h('div.options', {}, more),
+        h('section', {}, h('div.row-head', { style: 'padding-block-end:.75rem' }, h('div', {}, h('h2', {}, heading), total), h('div.tools', {}, tool('All', () => flip(true)), tool('None', () => flip(false)), tool('Reverse', () => { plan.tracks.reverse(); draw() }), tool('Icons', () => pickIcons(plan, draw)))), list))))
+    paint()
     draw()
     if (state.signed_in && !plan.suggested) {
       const found = await api('suggest?' + new URLSearchParams({ titles: JSON.stringify(plan.tracks.map(t => t.title)) })).catch(() => null)
@@ -487,34 +810,41 @@ const PAGES = {
     }
   },
 
-  async library(q, show) {
+  async library(q, show, current) {
+    const suggest = () => api('shelves').then(s => { if (current()) main.append(h('div', { style: 'margin-block-start:3rem' }, shelfRow('Short stories to add', s[0].items))) }, () => {})
     const all = await api('library')
-    const list = h('ul.cards'), status = h('p.muted.small', { role: 'status' })
+    const list = h('div.deck'), status = h('p.muted', { role: 'status' })
+    const fresh = () => h('a.yoto.new', link({ view: 'find' }), icon('plus'), 'New playlist')
     const draw = text => {
       const found = all.filter(c => (c.title + ' ' + c.author).toLowerCase().includes(text.toLowerCase()))
-      list.replaceChildren(...found.map(c => h('li.card', {}, art(c.cover), h('div.body', {}, h('a', link({ view: 'playlist', id: c.id }), c.title), h('span.muted.small', {}, c.author), h('span.muted.small', {}, [c.podcast && 'Podcast', c.duration && clock(c.duration)].filter(Boolean).join(', '))))))
-      status.replaceChildren(found.length ? (text ? `${found.length} of ${all.length}` : `That's all ${count(all.length, 'playlist')}.`) : `No playlist matches “${text}”.`)
+      list.className = 'deck' + (all.length < 4 ? ' few' : '')
+      list.replaceChildren(...found.map(c => h('article.yoto', { style: colour(c.title) }, cover(c.title, c.cover, true),
+        h('div.label', {}, h('a', link({ view: 'playlist', id: c.id }), c.title), h('span.num', {}, [c.podcast && 'Podcast', c.duration && clock(c.duration)].filter(Boolean).join(', '))))), !text && fresh())
+      if (text) list.lastChild.nodeType === 3 && list.lastChild.remove()
+      status.textContent = found.length ? '' : `No playlist matches “${text}”.`
     }
-    if (!all.length) { show(h('h1', {}, 'Library'), h('div.empty', {}, h('p.muted', {}, 'Playlists you make appear here. Find a free book, or use audio you already have.'), h('div.buttons', {}, h('button.button.main', { onclick: () => go({ view: 'find' }) }, 'Find a book'), h('button.button', { onclick: () => go({ view: 'files' }) }, 'Use my files')))); return }
-    const box = h('input', { type: 'search', value: q.q || '', 'aria-label': 'Search your playlists', placeholder: 'Search', oninput: e => { history.replaceState({}, '', '/?' + new URLSearchParams({ view: 'library', ...(e.target.value ? { q: e.target.value } : {}) })); draw(e.target.value) } })
-    show(h('div.row-head', {}, h('h1', {}, 'Library'), h('div', {}, box)), list, status)
+    if (!all.length) { show(h('h1', {}, 'Library'), h('div.deck.few', {}, fresh(), h('div.empty', { style: 'align-content:center' }, h('h2', {}, 'No playlists yet'), h('p.muted', {}, 'Playlists you make appear here. Find a free book, or use audio you already have.'), h('div.buttons', {}, h('button.button.main', { onclick: () => go({ view: 'find' }) }, 'Find a book'), h('button.button', { onclick: () => go({ view: 'files' }) }, 'Use my files'))))); suggest(); return }
+    const box = h('input', { type: 'search', value: q.q || '', 'aria-label': 'Search your playlists', placeholder: 'Search your playlists', oninput: e => { history.replaceState({}, '', '/?' + new URLSearchParams({ view: 'library', ...(e.target.value ? { q: e.target.value } : {}) })); draw(e.target.value) } })
+    show(h('div.row-head', {}, h('h1', {}, 'Library'), (all.length > 6 || q.q) && h('div.seek', { style: 'max-inline-size:22rem' }, icon('find'), box)), status, list)
     draw(q.q || '')
+    if (all.length < 7) suggest()
   },
 
   async playlist(q, show, current) {
     let card = await api('playlist?' + new URLSearchParams({ id: q.id })), was
-    const list = h('ol.tracks'), save = h('button.button.main', {}, 'Save changes'), undo = h('button.button', {}, 'Undo changes')
-    const name = h('input', { maxlength: '140', oninput: e => { card.title = e.target.value; changed() } })
+    const list = h('ol.tracks'), save = h('button.button.main.big', {}, 'Save changes'), undo = h('button.button', {}, 'Undo changes')
+    const name = bigName('', 140, t => { card.title = t; changed() }, t => { card.title = t; changed() })
+    const face = h('div.yoto'), face1 = h('strong'), face2 = h('span.num')
     const keep = h('input', { type: 'number', min: '1', max: '100', required: true, value: String(card.chapters.length) })
     const total = h('p.muted')
-    const changed = () => { dirty = JSON.stringify(card) !== was; save.hidden = undo.hidden = !dirty; total.textContent = `${count(card.chapters.length, 'track')}, ${clock(card.chapters.reduce((s, c) => s + c.duration, 0))}` }
+    const changed = () => { dirty = JSON.stringify(card) !== was; save.hidden = undo.hidden = !dirty; const time = clock(card.chapters.reduce((s, c) => s + c.duration, 0)); total.textContent = `${count(card.chapters.length, 'track')}, ${time}`; face1.textContent = card.title; face2.textContent = time }
     const draw = focus => {
       list.replaceChildren(...card.chapters.map((c, i) => {
         const move = d => { card.chapters.splice(i + d, 0, card.chapters.splice(i, 1)[0]); draw([i + d, d]) }
-        return h('li.track', {}, h('span.muted.small.num', { style: 'inline-size:1.5rem;text-align:end' }, String(i + 1)), h('span.pix', {}, c.icon ? pixel(c.icon, String(i + 1)) : String(i + 1)),
+        return h('li.track', {}, h('span.muted.num.place', { style: 'inline-size:1.5rem' }, String(i + 1)), h('span.pix', {}, c.icon ? pixel(c.icon, numbered(i + 1)) : numbered(i + 1)),
           h('input', { value: c.title, 'aria-label': 'Track title', oninput: e => { c.title = e.target.value; changed() } }), h('span.meta.muted.small.num', {}, c.duration ? clock(c.duration) : ''),
-          h('div.move', {}, h('button.icon-button', { 'aria-label': `Move ${c.title} up`, 'data-m': `${i}:-1`, disabled: !i, onclick: () => move(-1) }, icon('up')),
-            h('button.icon-button', { 'aria-label': `Move ${c.title} down`, 'data-m': `${i}:1`, disabled: i === card.chapters.length - 1, onclick: () => move(1) }, icon('down')),
+          h('div.move', {}, h('button.icon-button.late', { 'aria-label': `Move ${c.title} up`, 'data-m': `${i}:-1`, disabled: !i, onclick: () => move(-1) }, icon('up')),
+            h('button.icon-button.late', { 'aria-label': `Move ${c.title} down`, 'data-m': `${i}:1`, disabled: i === card.chapters.length - 1, onclick: () => move(1) }, icon('down')),
             h('button.icon-button', { 'aria-label': `Remove ${c.title}`, disabled: card.chapters.length === 1, onclick: () => { card.chapters.splice(i, 1); draw() } }, icon('x'))))
       }))
       if (focus) list.querySelector(`[data-m="${focus[0]}:${focus[1]}"]`)?.focus()
@@ -533,14 +863,14 @@ const PAGES = {
       ask(h('h2', {}, `Delete “${original().title}”?`), h('p', {}, "Yoto can't bring it back, and a card linked to it will stop working."), h('div.buttons', {}, h('button.button.danger', { value: 'yes' }, 'Delete playlist'), h('button.button', { value: 'no', autofocus: true }, 'Keep it')))
       dialog.addEventListener('close', async () => { if (dialog.returnValue !== 'yes') return; try { await api('delete', { id: card.id }); dirty = false; go({ view: 'library' }); toast('Playlist deleted.') } catch (e) { toast(e.message) } }, { once: true })
     }
-    show(h('div.sheet', {}, h('div.side', {}, art(card.cover), h('label.field', {}, h('span', {}, 'Playlist name'), name),
-      h('div.buttons', {}, save, undo),
-      card.podcast && h('label.field', {}, h('span', {}, 'Episodes to keep'), keep),
-      h('div.buttons', {}, h('button.button', { onclick: () => playOn(card.id) }, 'Play on the player'),
-        card.podcast && h('button.button', { onclick: async () => { try { if (!keep.reportValidity()) return; state.jobs.unshift(await api('refresh', { id: card.id, keep: +keep.value })); drawJobs(); poll() } catch (e) { toast(e.message) } } }, 'Get new episodes'),
-        h('button.button.danger', { onclick: remove }, 'Delete')),
-      h('p.note.small', {}, 'To put this on a card, open it in the Yoto phone app, tap Link to a card, and hold the card to your phone.')),
-      h('div.wide', {}, h('div', {}, h('h1', {}, 'Tracks'), total), list)))
+    face.setAttribute('style', colour(card.title))
+    face.append(cover(card.title, card.cover, true), h('div.label', {}, face1, face2))
+    show(h('div.sheet', {}, h('div.side', {}, face,
+      h('div.do', {}, save, undo, h('button.button.big.solid', { onclick: () => playOn(card.id) }, icon('play'), 'Play now'), h('button.button.quiet.danger', { onclick: remove }, 'Delete'))),
+      h('div.wide', {}, h('div.names', {}, name, card.author && h('p.muted', {}, card.author)),
+        card.podcast && h('div.options', {}, h('label.field', {}, h('span', {}, 'Episodes to keep'), keep), h('button.button', { onclick: async () => { try { if (!keep.reportValidity()) return; state.jobs.unshift(await api('refresh', { id: card.id, keep: +keep.value })); drawJobs(); poll() } catch (e) { toast(e.message) } } }, 'Get new episodes')),
+        h('p.note', {}, 'To put this on a card, open it in the Yoto phone app, tap Link to a card, and hold the card to your phone.'),
+        h('section', {}, h('div', { style: 'padding-block-end:.75rem' }, h('h2', {}, 'Tracks'), total), list))))
     reset(card)
   },
 
@@ -559,52 +889,59 @@ const PAGES = {
     }
     const send = (what, body) => api('command', { id, do: what, body }).then(() => { if (!me.online) toast('The player is offline, so nothing will happen until it reconnects.') }, e => toast(e.message))
     const slider = (label, key, max = 16) => {
-      const out = h('span.num', {}, `${cfg[key]} of ${max}`)
-      const s = h('input', { type: 'range', 'aria-label': label, min: '0', max: String(max), value: cfg[key], oninput: () => { out.textContent = `${s.value} of ${max}` }, onchange: () => change({ [key]: s.value }, () => { s.value = cfg[key]; out.textContent = `${cfg[key]} of ${max}` }) })
-      return h('label.field', {}, h('span.value', {}, label, out), s)
+      const out = h('span.num', {}), show = () => { out.textContent = `${s.value} of ${max}`; fill(s) }
+      const s = h('input', { type: 'range', 'aria-label': label, min: '0', max: String(max), oninput: () => show(), onchange: () => change({ [key]: s.value }, () => { s.value = cfg[key]; show() }) })
+      s.value = cfg[key]; show()
+      return h('label.field', {}, h('span.value', {}, 'Loudest', out), s)
     }
-    const time = (label, key) => { const s = h('input', { type: 'time', value: cfg[key], onchange: () => s.value && change({ [key]: s.value }, () => { s.value = cfg[key] }) }); return h('label.field', {}, h('span', {}, label), s) }
-    const pick = (label, key, options) => {
+    const time = (label, key) => { const s = h('input', { type: 'time', 'aria-label': label, value: cfg[key], onchange: () => s.value && change({ [key]: s.value }, () => { s.value = cfg[key] }) }); return h('label.field', {}, h('span', {}, 'Starts'), s) }
+    const pick = (label, key, options, text = label) => {
       if (!options.some(([v]) => String(v) === String(cfg[key]))) options = [[cfg[key], key.endsWith('Brightness') ? cfg[key] + '%' : String(cfg[key])], ...options]
-      const s = h('select', { onchange: () => change({ [key]: s.value }, () => { s.value = cfg[key] }) }, options.map(([v, t]) => h('option', { value: String(v), selected: String(v) === String(cfg[key]) }, t)))
-      return h('label.field', {}, h('span', {}, label), s)
+      const s = h('select', { 'aria-label': label, onchange: () => change({ [key]: s.value }, () => { s.value = cfg[key] }) }, options.map(([v, t]) => h('option', { value: String(v), selected: String(v) === String(cfg[key]) }, t)))
+      return h('label.field', {}, h('span', {}, text), s)
     }
-    const toggle = (label, key) => { const s = h('input', { type: 'checkbox', checked: cfg[key] === true, onchange: () => change({ [key]: s.checked }, () => { s.checked = cfg[key] }) }); return h('label.check', {}, s, label) }
+    const toggle = (label, key) => { const s = h('input.switch', { type: 'checkbox', checked: cfg[key] === true, onchange: () => change({ [key]: s.checked }, () => { s.checked = cfg[key] }) }); return h('label.check', {}, label, s) }
     const light = [['auto', 'Automatic'], ['0', 'Off'], ['10', 'Dim'], ['50', 'Medium'], ['100', 'Bright']]
-    const loud = h('span.num'), state = h('p.muted', { role: 'status' }, me.online ? 'Online' : 'Offline')
-    const now = h('input', { type: 'range', 'aria-label': 'Volume', min: '0', max: '100', value: '0', disabled: true, oninput: () => { loud.textContent = now.value + '%' }, onchange: () => send('volume', { volume: +now.value }) })
+    const loud = h('span.num'), stage = h('div'), line = h('div.state.muted', { role: 'status' })
+    const tell = (...parts) => line.replaceChildren(...parts.map(([i, t]) => h('span', {}, icon(i), t)))
+    tell(me.online ? ['online', 'Online'] : ['offline', 'Offline'])
+    const now = h('input', { type: 'range', 'aria-label': 'Volume', min: '0', max: '100', value: '0', disabled: true, oninput: () => { loud.textContent = now.value + '%'; fill(now) }, onchange: () => send('volume', { volume: +now.value }) })
     const [keys, mine] = await Promise.all([api('shortcuts?' + new URLSearchParams({ id })), api('library')])
     const done = h('p.muted.small', { role: 'status' })
     const press = (label, mode, times) => {
       const options = [['daily', 'Yoto Daily'], ['radio', mode === 'day' ? 'Yoto Radio' : 'Yoto Sleep Radio'], ...mine.map(c => [c.id, c.title])]
       const was = () => keys[mode][times] ?? ''
       if (!options.some(([v]) => v === was())) options.unshift([was(), was() ? 'Another card' : 'Nothing'])
-      const s = h('select', { onchange: async () => {
+      const s = h('select', { 'aria-label': label, onchange: async () => {
         done.textContent = 'Saving'
         try { Object.assign(keys, await api('shortcut', { id, mode, press: times, target: s.value })); done.textContent = 'Saved' }
         catch (e) { s.value = was(); done.textContent = ''; toast(e.message) }
       } }, options.map(([v, t]) => h('option', { value: v, selected: v === was(), disabled: v === '' }, t)))
-      return h('label.field', {}, h('span', {}, label), s)
+      return h('label.field', {}, h('span', {}, times === 'once' ? 'One press' : 'Two presses'), s)
     }
-    const buttons = h('section.panel', {}, h('div.row-head', {}, h('h2', {}, 'Right button, with no card in'), done),
-      h('div.settings.pairs', {}, press('One press by day', 'day', 'once'), press('Two presses by day', 'day', 'twice'), press('One press at night', 'night', 'once'), press('Two presses at night', 'night', 'twice')))
-    show(h('div.row-head', {}, h('div', {}, h('h1', {}, d.name || me.name), state),
-      players.length > 1 && h('label.field', {}, h('span', {}, 'Player'), h('select', { onchange: e => go({ view: 'player', id: e.target.value }) }, players.map(p => h('option', { value: p.deviceId, selected: p.deviceId === id }, p.name))))),
-      h('section.panel', {}, h('h2', {}, 'Now'), h('label.field', {}, h('span.value', {}, 'Volume', loud), now),
-        h('div.buttons', {}, ['pause', 'resume', 'stop'].map(c => h('button.button', { onclick: () => send(c) }, c[0].toUpperCase() + c.slice(1))),
-          [15, 30, 60].map(m => h('button.button', { onclick: () => send('sleep', { seconds: m * 60 }).then(() => toast(`Stops in ${m} minutes.`)) }, `Stop in ${m} min`)))),
-      h('section.panel', {}, h('div.row-head', {}, h('h2', {}, 'Limits and night mode'), saved),
-        h('div.settings', {}, slider('Loudest by day', 'maxVolumeLimit'), slider('Loudest at night', 'nightMaxVolumeLimit'), time('Day starts', 'dayTime'), time('Night starts', 'nightTime'),
-          pick('Screen by day', 'dayDisplayBrightness', light), pick('Screen at night', 'nightDisplayBrightness', light),
-          pick('Turn off when idle', 'shutdownTimeout', [['900', '15 minutes'], ['1800', '30 minutes'], ['3600', '1 hour'], ['7200', '2 hours'], ['0', 'Never']]),
-          h('div', {}, toggle('Limit headphone volume too', 'headphonesVolumeLimited'), toggle('Allow Bluetooth headphones', 'btHeadphonesEnabled')))),
-      buttons)
+    const act = (what, text, main) => h('button.icon-button.round.solid' + (main ? '.main' : ''), { 'aria-label': text, title: text, onclick: () => send(what) }, icon({ resume: 'play' }[what] || what))
+    const half = (mode, name, title, glyph, by) => h('section.half.' + mode, {}, h('header', {}, icon(glyph), h('h2', {}, title)),
+      slider(`Loudest ${by}`, mode === 'day' ? 'maxVolumeLimit' : 'nightMaxVolumeLimit'),
+      h('div.pair', {}, time(`${name} starts`, mode + 'Time'), pick(`Screen ${by}`, mode + 'DisplayBrightness', light, 'Screen')),
+      h('h3', {}, 'Right-hand button, no card in'), h('div.pair', {}, press(`One press ${by}`, mode, 'once'), press(`Two presses ${by}`, mode, 'twice')))
+    stage.append(mini())
+    show(h('section.stage', {}, stage, h('div', {},
+      h('div', { style: 'display:grid;gap:.5rem' }, h('h1', {}, d.name || me.name), line,
+        players.length > 1 && h('select', { 'aria-label': 'Player', onchange: e => go({ view: 'player', id: e.target.value }) }, players.map(p => h('option', { value: p.deviceId, selected: p.deviceId === id }, p.name)))),
+      h('div.buttons', {}, act('resume', 'Play', true), act('pause', 'Pause'), act('stop', 'Stop')),
+      h('div.loud', {}, icon('loud'), now, loud),
+      h('div.sleep', {}, h('span.muted', {}, 'Stop in'), [15, 30, 60].map(m => h('button.button', { onclick: () => send('sleep', { seconds: m * 60 }).then(() => toast(`Stops in ${m} minutes.`)) }, `${m} min`))))),
+      h('div.row-head', { style: 'margin-block-start:2.5rem' }, h('h2', {}, 'Settings'), h('div', {}, saved, done)),
+      h('div.halves', { style: 'margin-block-start:1rem' }, half('day', 'Day', 'Day', 'sun', 'by day'), half('night', 'Night', 'Night', 'moon', 'at night')),
+      h('section.half', { style: 'margin-block-start:1.25rem' }, h('div.always', {}, toggle('Limit headphone volume too', 'headphonesVolumeLimited'), toggle('Allow Bluetooth headphones', 'btHeadphonesEnabled'),
+        pick('Turn off when idle', 'shutdownTimeout', [['900', '15 minutes'], ['1800', '30 minutes'], ['3600', '1 hour'], ['7200', '2 hours'], ['0', 'Never']]))))
     if (me.online) {
       const st = await api('status?' + new URLSearchParams({ id })).catch(() => ({}))
       if (!current()) return
-      if (st.batteryLevel != null) state.textContent = `Online, battery ${st.batteryLevel}%${st.charging ? ', charging' : ''}`
-      else state.textContent = "Online, but the player didn't answer"
-      if (st.userVolume != null) { now.value = st.userVolume; now.disabled = false; loud.textContent = st.userVolume + '%' }
+      const inside = mine.find(c => c.id === st.activeCard)
+      if (inside) stage.replaceChildren(mini(inside))
+      tell(['online', st.batteryLevel != null ? 'Online' : "Online, but the player didn't answer"], ...(st.batteryLevel != null ? [['battery', `Battery ${st.batteryLevel}%${st.charging ? ', charging' : ''}`]] : []), ...(inside ? [['library', inside.title]] : []))
+      if (st.userVolume != null) { now.value = st.userVolume; now.disabled = false; loud.textContent = st.userVolume + '%'; fill(now) }
     }
   },
 }
@@ -633,7 +970,7 @@ function radioButton(i) {
 }
 function radioBar() {
   const n = drafts.get('radio')?.tracks.length || 0
-  return h('div#radio', { id: 'radio', style: 'margin-block-end:1rem', hidden: !n }, h('button.button.main', { onclick: () => go({ view: 'plan', draft: 'radio' }) }, `Continue with ${count(n, 'station')}`))
+  return h('div#radio', { id: 'radio', style: 'margin-block-end:1.25rem', hidden: !n }, h('button.button.main', { onclick: () => go({ view: 'plan', draft: 'radio' }) }, `Continue with ${count(n, 'station')}`))
 }
 async function pickIcon(t, draw) {
   const grid = h('div.icon-grid'), note = h('p.muted.small', { role: 'status' })
@@ -689,10 +1026,11 @@ function drawJobs() {
     const missed = j.steps.filter(s => s.notice_missed).length
     const act = what => api('job', { id: j.id, do: what }).then(poll, e => toast(e.message))
     const close = h('button.icon-button', { 'aria-label': 'Hide', onclick: () => { hiddenJobs.add(j.id); drawJobs() } }, icon('x'))
-    return h('div.job', { style: 'margin-block-start:.6rem' }, h('div.row-head', { style: 'flex-wrap:nowrap' }, h('strong', {}, j.title), j.state === 'working' ? h('button.button.quiet', { onclick: () => act('cancel') }, 'Cancel') : close),
+    if (j.state === 'done') return h('div.job.done', {}, h('div', {}, h('strong', {}, j.title), h('p.small', {}, j.folder ? `Saved in Downloads as ${j.folder.split('/').pop()}.` : j.cards.length > 1 ? `In your Yoto library as ${j.cards.length} playlists.` : 'In your Yoto library.'),
+      missed ? h('p.muted.small', {}, `No LibriVox announcement found on ${count(missed, 'track')}.`) : null),
+      j.folder ? h('button.button', { onclick: () => api('reveal', { id: j.id }).catch(e => toast(e.message)) }, 'Show in Finder') : h('button.button', { onclick: () => { hiddenJobs.add(j.id); drawJobs(); go({ view: 'playlist', id: j.cards[0].id }) } }, 'Open it'), close)
+    return h('div.job', {}, h('div.row-head', { style: 'flex-wrap:nowrap' }, h('strong', {}, j.title), j.state === 'working' ? h('button.button.quiet', { onclick: () => act('cancel') }, 'Cancel') : close),
       j.state === 'working' && [h('progress', { max: j.steps.length, value: done, 'aria-label': 'Progress' }), h('p.muted.small', {}, done === j.steps.length ? 'Finishing' : `${done} of ${j.steps.length} done${now ? `, ${now.state} ${now.title}` : ''}`)],
-      j.state === 'done' && j.folder && [h('p.small', {}, `Saved in Downloads as ${j.folder.split('/').pop()}.`), h('button.button', { onclick: () => api('reveal', { id: j.id }).catch(e => toast(e.message)) }, 'Show in Finder')],
-      j.state === 'done' && !j.folder && [h('p.small', {}, j.cards.length > 1 ? `In your Yoto library as ${j.cards.length} playlists.` : 'In your Yoto library.'), missed ? h('p.muted.small', {}, `No LibriVox announcement found on ${count(missed, 'track')}.`) : null, h('button.button', { onclick: () => { hiddenJobs.add(j.id); drawJobs(); go({ view: 'playlist', id: j.cards[0].id }) } }, 'Open it')],
       j.state === 'failed' && [h('p.small', { role: 'alert' }, j.error), h('button.button', { onclick: () => act('retry') }, 'Retry what failed')],
       j.state === 'cancelled' && [h('p.small', {}, 'Cancelled. Nothing was added.'), h('button.button', { onclick: () => act('retry') }, 'Start again')])
   }))
@@ -701,6 +1039,10 @@ async function poll() {
   clearTimeout(polling)
   const before = Object.fromEntries(state.jobs.map(j => [j.id, j.state]))
   try { state = await api('state') } catch { return }
+  for (const j of state.jobs) if (j.state === 'done' && before[j.id] !== 'done') {
+    if (before[j.id] === 'working') setTimeout(() => { hiddenJobs.add(j.id); drawJobs() }, 30000)
+    else hiddenJobs.add(j.id)
+  }
   drawJobs(); account()
   if (state.jobs.some(j => j.state === 'done' && before[j.id] === 'working') && query().view === 'library') render()
   if (state.jobs.some(j => j.state === 'working')) polling = setTimeout(poll, 800)

@@ -72,6 +72,8 @@ def get(path, q):
         if kind == "radio":
             return sources.search_radio(text or "kids")
         return sources.search_books(text, q.get("language", "english"), int(q.get("page", 1)))
+    if path == "/api/shelves":
+        return sources.shelves()
     if path == "/api/book":
         return sources.book(q["id"])
     if path == "/api/station":
@@ -169,11 +171,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def send(self, body, kind="application/json", status=200, extra=()):
+    def send(self, body, kind="application/json", status=200, extra=(), keep=False):
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "max-age=604800" if keep else "no-store")
         for k, v in extra:
             self.send_header(k, v)
         self.end_headers()
@@ -224,6 +226,16 @@ class Handler(BaseHTTPRequestHandler):
             path = inside_uploads(q.get("src", ""))
             data = audio.cover(path) if path else None
             return self.send(data, "image/jpeg") if data else self.send(b"", status=404)
+        if url.path == "/art":
+            data = sources.artwork(q.get("id", ""))
+            if data is None:
+                return self.send(b"", status=302, extra=[("Location", f"https://archive.org/services/img/{q['id']}")])
+            return self.send(data, "image/jpeg", keep=True) if data else self.send(b"", status=404)
+        if m := re.fullmatch(r"/pixel/([1-9]\d{0,2})\.png", url.path):
+            return self.send(icons.number(int(m[1])), "image/png", keep=True)
+        if m := re.fullmatch(r"/fonts/([a-z-]+\.woff2)", url.path):
+            font = PAGE.parent / "fonts" / m[1]
+            return self.send(font.read_bytes(), "font/woff2", keep=True) if font.is_file() else self.send(b"", status=404)
         if url.path == "/icon.png":
             return self.send((PAGE.parent / "icon.png").read_bytes(), "image/png")
         self.send(PAGE.read_bytes(), "text/html; charset=utf-8")

@@ -13,7 +13,7 @@ SERVICE = os.environ.get("YOTO_KEYCHAIN", "yoto-tool")
 def write_atomic(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}")
-    temp.write_text(text)
+    temp.write_bytes(text if isinstance(text, bytes) else text.encode())
     temp.replace(path)
 
 

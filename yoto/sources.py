@@ -1,8 +1,11 @@
 import http.client
+import io
 import ipaddress
 import json
 import re
 import ssl
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -12,8 +15,9 @@ from html import unescape
 from pathlib import Path
 
 import certifi
+from PIL import Image
 
-from . import audio
+from . import audio, store
 from .api import YotoError
 
 LANGUAGES = {"english": "eng", "spanish": "spa", "portuguese": "por", "russian": "rus",
@@ -117,6 +121,60 @@ def book_title(title):
     return re.sub(r",? by [A-Z][\w. ]+$", "", plain(title))
 
 
+# Picked by hand for a five-year-old: complete recordings, short chapters.
+SHELVES = {
+    "Short enough for tonight": ["thetaleofpeterrabbitandothers_2008_librivox", "velveteen_rabbit_librivox", "golden_goose_librivox",
+                                 "reluctant_dragon_librivox", "my_fathers_dragon_0909_librivox", "babys_own_aesop_librivox",
+                                 "childs_garden_verses_librivox", "raggedy_ann_librivox", "real_mother_goose_ah_librivox"],
+    "Animals": ["adventurespetercottontail_1412_librivox", "wind_willows_ap_librivox", "reddy_fox_0808_librivox", "jungle_book_mh_0808_librivox",
+                "buster_bear_jl_librivox2", "maya_the_bee_0902_librivox", "paddybeaver_jl_librivox", "theadventuresofoldmrtoad_2106_librivox",
+                "adventures_of_prickly_porky_ver2_2301_librivox"],
+    "Fairy tales": ["andersens_fairytales_librivox", "grimm_fairy_tales_1202_librivox", "english_fairy_tales_joy_librivox", "happyprinceothertales_1705_librivox",
+                    "jap_fairytales_0808_librivox", "aesopforchildren_1308_librivox", "nutcracker_and_mouse-king_version_2_2005_librivox",
+                    "eastsunwestmoon_1011_librivox", "blue_fairy_book_0707_librivox"],
+    "Longer adventures": ["alices_adventures_1003", "wizard_of_oz", "adventures_pinocchio_1207_librivox", "railway_children_librivox",
+                          "lookingglass_ap_librivox", "little_princess_krs", "heidi_solo_librivox", "once_on_a_time_1008_librivox"],
+}
+BLURBS = {
+    "thetaleofpeterrabbitandothers_2008_librivox": "Peter Rabbit sneaks into Mr. McGregor's garden, followed by more of Beatrix Potter's tales.",
+    "velveteen_rabbit_librivox": "A toy rabbit learns from the old Skin Horse how a toy becomes real.",
+    "golden_goose_librivox": "The Golden Goose, The Three Bears, The Three Little Pigs and Tom Thumb.",
+    "reluctant_dragon_librivox": "A boy makes friends with a dragon who would sooner write poetry than fight.",
+    "my_fathers_dragon_0909_librivox": "Elmer runs away to Wild Island to rescue a baby dragon.",
+    "babys_own_aesop_librivox": "Aesop's fables told as very short rhymes.",
+    "childs_garden_verses_librivox": "Poems about shadows, swings, toy soldiers and going to bed.",
+    "raggedy_ann_librivox": "A rag doll and the other nursery toys get up to things when nobody is looking.",
+    "real_mother_goose_ah_librivox": "The nursery rhymes everyone half remembers, all in one place.",
+}
+
+
+def _archive_search(terms, rows, page=1):
+    data = json.loads(fetch("https://archive.org/advancedsearch.php", {
+        "q": terms, "fl[]": ["identifier", "title", "creator", "runtime", "description", "downloads"],
+        "sort[]": "downloads desc", "rows": rows, "page": page, "output": "json"}))
+    if "response" not in data:
+        raise YotoError("The Internet Archive couldn't run that search.")
+    return data["response"]["numFound"], [{
+        "id": d["identifier"], "title": book_title(d.get("title")), "author": plain(d.get("creator")),
+        "duration": seconds(d.get("runtime") if not isinstance(d.get("runtime"), list) else d["runtime"][0]),
+        "reader": reader(d.get("description")), "cover": f"/art?id={urllib.parse.quote(d['identifier'])}",
+    } for d in data["response"]["docs"]]
+
+
+def shelves():
+    kept = store.CACHE / "shelves.json"
+    if kept.exists() and time.time() - kept.stat().st_mtime < 30 * 86400:
+        return json.loads(kept.read_text())
+    wanted = [i for ids in SHELVES.values() for i in ids]
+    _, found = _archive_search(f"identifier:({' OR '.join(wanted)})", len(wanted))
+    known = {b["id"]: b | {"title": re.sub(r" \((solo )?version \d+\)$", "", b["title"], flags=re.I).replace("Babys", "Baby's"), "about": BLURBS.get(b["id"])} for b in found}
+    made = [{"title": title, "items": [known[i] for i in ids if i in known]} for title, ids in SHELVES.items()]
+    made = [s for s in made if s["items"]]
+    if len(known) > len(wanted) * 0.8:
+        store.write_atomic(kept, json.dumps(made))
+    return made
+
+
 def search_books(query="", language="english", page=1, rows=24):
     terms = ["collection:librivoxaudio"]
     words = re.findall(r"[\w'’]+", query)
@@ -126,22 +184,52 @@ def search_books(query="", language="english", page=1, rows=24):
         terms.append("subject:(children OR fairy OR juvenile)")
     if language in LANGUAGES:
         terms.append(f"language:({LANGUAGES[language]})")
-    data = json.loads(fetch("https://archive.org/advancedsearch.php", {
-        "q": " AND ".join(terms), "fl[]": ["identifier", "title", "creator", "runtime", "description", "downloads"],
-        "sort[]": "downloads desc", "rows": rows, "page": page, "output": "json"}))
-    if "response" not in data:
-        raise YotoError("The Internet Archive couldn't run that search.")
-    return {"total": data["response"]["numFound"], "items": [{
-        "id": d["identifier"], "title": book_title(d.get("title")), "author": plain(d.get("creator")),
-        "duration": seconds(d.get("runtime") if not isinstance(d.get("runtime"), list) else d["runtime"][0]),
-        "reader": reader(d.get("description")),
-        "cover": f"https://archive.org/services/img/{d['identifier']}",
-    } for d in data["response"]["docs"]]}
+    total, items = _archive_search(" AND ".join(terms), rows, page)
+    return {"total": total, "items": items}
 
 
 def clean_title(title):
     title = re.sub(r"^\s*\d+\s*[-–:.]\s*", "", title or "").strip()
     return "" if re.fullmatch(r"\w*_\w*", title) else title
+
+
+def _pictures(found):
+    """The item's cover pictures, largest first."""
+    return sorted((f for f in found if f["name"].lower().endswith((".jpg", ".jpeg")) and "thumb" not in f["name"].lower()),
+                  key=lambda f: int(f.get("size", 0)), reverse=True)
+
+
+_drawing, _asked = threading.Semaphore(6), set()
+
+
+def artwork(identifier):
+    """A book's cover at a size fit for the screen. Empty when it has none, None while it is still being fetched."""
+    if not re.fullmatch(r"[\w.-]{1,120}", identifier):
+        return b""
+    kept = store.CACHE / "art" / f"{identifier}.jpg"
+    if kept.exists():
+        return kept.read_bytes()
+    if identifier not in _asked:
+        _asked.add(identifier)
+        threading.Thread(target=_draw, args=(identifier, kept), daemon=True).start()
+    return None
+
+
+def _draw(identifier, kept):
+    try:
+        with _drawing:
+            listing = json.loads(fetch(f"https://archive.org/metadata/{identifier}")).get("files") or []
+            picture = next((f for f in _pictures(listing) if int(f.get("size", 0)) < 15_000_000), None)
+            out = io.BytesIO()
+            if picture:
+                image = Image.open(io.BytesIO(fetch(f"https://archive.org/download/{identifier}/{urllib.parse.quote(picture['name'])}"))).convert("RGB")
+                image.thumbnail((640, 640))
+                image.save(out, "JPEG", quality=86)
+            store.write_atomic(kept, out.getvalue())
+    except (YotoError, OSError, ValueError, Image.DecompressionBombError):
+        pass
+    finally:
+        _asked.discard(identifier)
 
 
 def book(identifier):
@@ -159,13 +247,12 @@ def book(identifier):
     tracks = [{"title": clean_title(f.get("title")) or f"Chapter {i}", "src": base + urllib.parse.quote(f["name"]),
                "start": 0, "end": None, "duration": seconds(f.get("length")), "size": int(f.get("size", 0))}
               for i, f in enumerate(sorted(chosen, key=natural), 1)]
-    art = [f for f in data["files"] if f["name"].lower().endswith((".jpg", ".jpeg")) and "thumb" not in f["name"].lower()]
-    art.sort(key=lambda f: int(f.get("size", 0)), reverse=True)
+    art = _pictures(data["files"])
     about = plain(meta.get("description"))
     return {"kind": "book", "title": book_title(meta.get("title")), "author": plain(meta.get("creator")),
             "description": about[:600], "reader": reader(meta.get("description")), "trim": "librivoxaudio" in str(meta.get("collection")),
             "cover": base + urllib.parse.quote(art[0]["name"]) if art else None,
-            "thumb": f"https://archive.org/services/img/{identifier}",
+            "thumb": f"/art?id={urllib.parse.quote(identifier)}",
             "source": f"https://archive.org/details/{identifier}", "tracks": tracks}
 
 

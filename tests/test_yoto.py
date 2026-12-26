@@ -502,6 +502,45 @@ else: shutil.copy({str(tools / 'a.m4a')!r}, sys.argv[sys.argv.index("-o") + 1].r
         self.assertEqual(run("volume", 30).returncode, 0)
         self.assertEqual(json.loads(FAKE.log[-1][2]), {"volume": 30})
 
+    def test_book_covers_and_shelves(self):
+        big = io.BytesIO()
+        Image.new("RGB", (900, 900), "red").save(big, "JPEG")
+        listing = {"files": [{"name": "x_thumb.jpg", "size": "9"}, {"name": "cover one.jpg", "size": "500"}]}
+        asked = []
+
+        def fetch(url, params=None):
+            asked.append(url)
+            if "/metadata/" in url:
+                return json.dumps({"files": []} if url.endswith("bare") else listing).encode()
+            return big.getvalue()
+
+        def wait(name):
+            for _ in range(100):
+                if (got := sources.artwork(name)) is not None:
+                    return got
+                time.sleep(0.02)
+
+        with mock.patch.object(sources, "fetch", fetch):
+            self.assertIsNone(sources.artwork("some_book"))
+            self.assertEqual(Image.open(io.BytesIO(wait("some_book"))).size, (640, 640))
+            self.assertIn("cover%20one.jpg", asked[-1])
+            self.assertEqual(wait("bare"), b"")
+            seen = len(asked)
+            self.assertEqual(sources.artwork("../../etc/passwd"), b"")
+            sources.artwork("some_book")
+            self.assertEqual(len(asked), seen)
+        found = [{"identifier": i, "title": "Babys Own Aesop" if "aesop_" in i else f"{i} (version 2)", "creator": "A"} for ids in sources.SHELVES.values() for i in ids if i != "heidi_solo_librivox"]
+        with mock.patch.object(sources, "fetch", lambda *a: json.dumps({"response": {"numFound": len(found), "docs": found}}).encode()):
+            shelves = sources.shelves()
+        items = {b["id"]: b for s in shelves for b in s["items"]}
+        self.assertEqual([s["title"] for s in shelves], list(sources.SHELVES))
+        self.assertNotIn("heidi_solo_librivox", items)
+        self.assertEqual(items["babys_own_aesop_librivox"]["title"], "Baby's Own Aesop")
+        self.assertEqual(items["wizard_of_oz"]["title"], "wizard_of_oz")
+        self.assertTrue(all(b["about"] for b in shelves[0]["items"]))
+        with mock.patch.object(sources, "fetch", side_effect=AssertionError):
+            self.assertEqual(sources.shelves(), shelves)
+
 
 if __name__ == "__main__":
     unittest.main()
