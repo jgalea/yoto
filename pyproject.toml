@@ -1,0 +1,16 @@
+[project]
+name = "yoto-tool"
+version = "0.1.0"
+description = "Put audiobooks, podcasts and radio on Yoto cards, and manage the player"
+requires-python = ">=3.12"
+dependencies = ["pillow>=11"]
+
+[project.scripts]
+yoto = "yoto.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["yoto"]

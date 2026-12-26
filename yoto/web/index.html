@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Yoto</title>
+<link rel="icon" href="/icon.png">
+<style>
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+:root {
+  color-scheme: light dark;
+  --page: light-dark(oklch(97.5% 0.005 205), oklch(19% 0.012 215));
+  --raised: light-dark(oklch(99.6% 0.002 205), oklch(23.5% 0.014 215));
+  --sunken: light-dark(oklch(94.5% 0.008 205), oklch(27.5% 0.015 215));
+  --text: light-dark(oklch(24% 0.02 215), oklch(94% 0.008 205));
+  --muted: light-dark(oklch(47% 0.02 215), oklch(74% 0.015 205));
+  --line: color-mix(in oklch, var(--text) 13%, transparent);
+  --field: color-mix(in oklch, var(--text) 48%, transparent);
+  --accent: light-dark(oklch(42% 0.08 215), oklch(80% 0.09 205));
+  --accent-press: color-mix(in oklch, var(--accent), var(--text) 18%);
+  --on-accent: light-dark(oklch(99% 0.003 205), oklch(20% 0.03 215));
+  --danger: light-dark(oklch(48% 0.17 28), oklch(78% 0.12 28));
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  font: 1rem/1.5 system-ui, sans-serif;
+  text-wrap: pretty; overflow-wrap: break-word; scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
+}
+html:has(dialog:modal) { overflow: hidden; }
+body { margin: 0; min-height: 100svh; background: var(--page); color: var(--text); }
+h1, h2, p, ul, ol, fieldset { margin: 0; padding: 0; border: 0; }
+h1, h2 { text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 1.6rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; }
+ul, ol { list-style: none; }
+img { display: block; flex: none; object-fit: cover; }
+input, select, button { font: inherit; color: inherit; }
+button, a, label { touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.muted { color: var(--muted); }
+.small { font-size: 0.9rem; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+header { border-block-end: 1px solid var(--line); background: var(--raised); }
+.bar, main { inline-size: min(100% - 2rem, 68rem); margin-inline: auto; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; padding-block: 0.6rem; }
+.brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 650; text-decoration: none; color: inherit; }
+.brand img { inline-size: 1.75rem; block-size: 1.75rem; border-radius: 0.4rem; image-rendering: pixelated; }
+nav { display: flex; gap: 0.25rem; margin-inline-end: auto; }
+nav a { padding: 0.6rem 0.75rem; border-radius: 0.5rem; color: var(--muted); text-decoration: none; white-space: nowrap; }
+nav a[aria-current] { color: var(--text); background: var(--sunken); font-weight: 600; }
+main { padding-block: 2rem 7rem; display: grid; gap: 1.5rem; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; min-block-size: 2.75rem; padding: 0.4rem 1rem; border-radius: 0.6rem; border: 1px solid var(--field); background: var(--raised); text-decoration: none; color: inherit; white-space: nowrap; cursor: pointer; }
+.button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.button.danger { color: var(--danger); }
+.button.quiet { border-color: transparent; background: none; }
+.button:active, .icon-button:active { transform: scale(0.97); }
+.button:disabled { opacity: 0.55; cursor: not-allowed; }
+.icon-button { inline-size: 2.75rem; block-size: 2.75rem; flex: none; display: grid; place-items: center; border: 0; border-radius: 0.5rem; background: none; color: var(--muted); cursor: pointer; }
+.icon-button svg { inline-size: 1.25rem; block-size: 1.25rem; }
+.icon-button:disabled { opacity: 0.3; cursor: not-allowed; }
+@media (hover: hover) and (pointer: fine) {
+  .button:hover:not(:disabled), .icon-button:hover:not(:disabled), nav a:hover { background: var(--sunken); }
+  .button.main:hover:not(:disabled) { background: var(--accent-press); }
+  .card:hover { background: var(--sunken); }
+}
+@media (prefers-reduced-motion: no-preference) { .button, .icon-button { transition: transform 140ms var(--ease); } }
+
+.field { display: grid; gap: 0.3rem; }
+.field > span { font-size: 0.9rem; color: var(--muted); }
+input:not([type]), input[type=search], input[type=time], select { inline-size: 100%; min-block-size: 2.75rem; padding: 0.4rem 0.75rem; border: 1px solid var(--field); border-radius: 0.6rem; background: var(--raised); }
+input[type=checkbox] { inline-size: 1.2rem; block-size: 1.2rem; margin: 0; flex: none; accent-color: var(--accent); }
+input[type=range] { inline-size: 100%; min-block-size: 2.75rem; margin: 0; accent-color: var(--accent); }
+.check { display: flex; align-items: center; gap: 0.6rem; min-block-size: 2.75rem; cursor: pointer; }
+
+.search { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
+.search .grow { flex: 1 1 16rem; }
+.tabs { display: flex; gap: 0.25rem; }
+.tabs button { min-block-size: 2.75rem; padding-inline: 1rem; border: 0; border-block-end: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; }
+.tabs button[aria-pressed=true] { color: var(--text); border-color: var(--accent); font-weight: 600; }
+
+.cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+.card { position: relative; display: flex; gap: 0.9rem; align-items: center; padding: 0.75rem; border-radius: 0.9rem; background: var(--raised); border: 1px solid var(--line); }
+.card > .art { inline-size: 4.5rem; block-size: 4.5rem; }
+.card a { color: inherit; text-decoration: none; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: clip; }
+.card a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.card a:focus-visible { outline-color: transparent; }
+.card:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card .body { flex: 1; display: grid; gap: 0.1rem; }
+.card .button { position: relative; }
+.art { border-radius: 0.4rem; background: var(--sunken); }
+
+.sheet { display: flex; flex-wrap: wrap; gap: 2rem; align-items: start; }
+.side { flex: 1 1 16rem; display: grid; gap: 1rem; }
+.wide { flex: 999 1 0; min-inline-size: min(100%, 26rem); display: grid; gap: 1rem; }
+.side .art { inline-size: min(100%, 12rem); block-size: auto; aspect-ratio: 1; }
+.row-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.tracks { border-block-start: 1px solid var(--line); }
+.track { display: grid; grid-template-columns: auto auto 1fr auto auto; align-items: center; gap: 0 0.6rem; padding-block: 0.3rem; border-block-end: 1px solid var(--line); }
+.track.off { color: var(--muted); }
+.track input:not([type]) { border-color: transparent; background: none; padding-inline: 0.5rem; }
+.track input:not([type]):focus { background: var(--raised); border-color: var(--field); }
+.track .hit { display: grid; place-items: center; inline-size: 2rem; block-size: 2.75rem; cursor: pointer; }
+.track .move { display: flex; }
+.pix { inline-size: 2.75rem; block-size: 2.75rem; padding: 0.35rem; border: 0; border-radius: 0.5rem; background: oklch(17% 0.01 215); cursor: pointer; display: grid; place-items: center; flex: none; color: oklch(92% 0.1 95); font: 600 0.95rem/1 ui-monospace, monospace; }
+.pix img { inline-size: 2rem; block-size: 2rem; image-rendering: pixelated; }
+.drop { display: grid; justify-items: center; gap: 1rem; padding: clamp(2rem, 1rem + 5vw, 4.5rem) 1.5rem; text-align: center; border: 2px dashed var(--field); border-radius: 1rem; background: var(--raised); }
+.drop.over { border-color: var(--accent); background: var(--sunken); }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.empty { display: grid; justify-items: start; gap: 0.75rem; padding-block: 1rem; }
+.note { padding: 0.75rem 1rem; border-radius: 0.6rem; background: var(--sunken); }
+.settings { display: grid; gap: 1.25rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.panel { display: grid; gap: 1.25rem; padding: 1.25rem; border-radius: 0.9rem; background: var(--raised); border: 1px solid var(--line); }
+.value { display: flex; justify-content: space-between; }
+
+#tray { position: fixed; inset-block-end: 1rem; inset-inline-end: 1rem; inline-size: min(100% - 2rem, 24rem); display: grid; gap: 0.6rem; z-index: 2; }
+.job, .toast { padding: 0.9rem 1rem; border-radius: 0.8rem; background: var(--raised); border: 1px solid var(--field); display: grid; gap: 0.5rem; }
+.toast { background: var(--text); color: var(--page); border: 0; }
+progress { inline-size: 100%; block-size: 0.5rem; accent-color: var(--accent); }
+audio { inline-size: 100%; }
+dialog { inline-size: min(100% - 2rem, 30rem); max-block-size: 85dvh; padding: 1.5rem; border: 0; border-radius: 1rem; background: var(--raised); color: var(--text); opacity: 0; transition: opacity 160ms var(--ease), display 160ms allow-discrete, overlay 160ms allow-discrete; }
+dialog[open] { opacity: 1; }
+@starting-style { dialog[open] { opacity: 0; } }
+dialog::backdrop { background: oklch(15% 0.01 215 / 55%); }
+dialog form { display: grid; gap: 1rem; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); gap: 0.4rem; max-block-size: 18rem; overflow-y: auto; padding: 3px; }
+@media (width < 36rem) {
+  .track { grid-template-columns: auto auto 1fr auto; padding-block: 0.6rem 0.2rem; }
+  .track > input { grid-column: 3 / -1; }
+  .track .meta { grid-column: 3; padding-inline-start: 0.55rem; }
+  .track .move { grid-column: 4; }
+  nav { order: 3; inline-size: 100%; margin: 0; justify-content: space-between; }
+  nav a { padding-inline: 0.6rem; }
+  .bar { justify-content: space-between; }
+}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="brand" href="/"><img src="/icon.png" alt="">Yoto</a>
+  <nav aria-label="Main"></nav>
+  <button class="button quiet" id="account" hidden></button>
+</div></header>
+<main id="main"></main>
+<div id="tray"><div id="toasts" role="status"></div><div id="player" hidden></div><div id="jobs"></div></div>
+<dialog id="dialog"></dialog>
+<script>
+const $ = s => document.querySelector(s)
+const main = $('#main'), dialog = $('#dialog')
+function h(tag, props = {}, ...kids) {
+  const [name, ...cls] = tag.split('.')
+  const el = document.createElement(name || 'div')
+  if (cls.length) el.className = cls.join(' ')
+  for (const [k, v] of Object.entries(props ?? {})) {
+    if (v == null || v === false) continue
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v)
+    else if (k in el && k !== 'list' && typeof v !== 'string') el[k] = v
+    else el.setAttribute(k, v === true ? '' : v)
+  }
+  el.append(...kids.flat(3).filter(x => x != null && x !== false))
+  return el
+}
+const SVG = {
+  up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  play: '<path d="M7 4.5v15l12-7.5z"/>',
+}
+function icon(name) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v)
+  s.innerHTML = SVG[name]
+  return s
+}
+const clock = s => { s = Math.round(s || 0); const p = n => String(n).padStart(2, '0'); return s >= 3600 ? `${s / 3600 | 0}h ${p(s % 3600 / 60 | 0)}m` : `${s / 60 | 0}:${p(s % 60)}` }
+const count = (n, one, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`
+
+let state = { signed_in: false, jobs: [] }
+async function api(path, body) {
+  let r
+  try {
+    r = await fetch('/api/' + path, body === undefined ? {} : { method: 'POST', headers: { 'X-Yoto': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  } catch { throw new Error("The Yoto app isn't running. Open it again, then retry.") }
+  const data = await r.json()
+  if (data?.sign_in) { state.signed_in = false; account() }
+  if (!r.ok) throw Object.assign(new Error(data.error), { signIn: data.sign_in })
+  return data
+}
+
+function toast(text, action, run) {
+  const el = h('div.toast', {}, h('div.row-head', {}, h('span', {}, text), action && h('button.button', { style: 'color:var(--text)', onclick: () => { el.remove(); run() } }, action)))
+  $('#toasts').append(el)
+  setTimeout(() => el.remove(), 7000)
+}
+
+// Address and pages
+const NAV = [['find', 'Find'], ['files', 'My files'], ['library', 'Library'], ['player', 'Player']]
+const query = () => Object.fromEntries(new URLSearchParams(location.search))
+let dirty = false, visit = 0
+const leaveOk = () => !dirty || confirmLeave()
+function confirmLeave() { toast('Save or undo your changes first.', 'Discard', () => { dirty = false; render() }); return false }
+function go(params, replace) {
+  const url = '/?' + new URLSearchParams(params)
+  if (!replace && !leaveOk()) return
+  history[replace ? 'replaceState' : 'pushState']({}, '', url)
+  if (!replace) scrollTo(0, 0)
+  render()
+}
+const link = params => ({ href: '/?' + new URLSearchParams(params), onclick: e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(params) } })
+addEventListener('popstate', () => { dirty = false; render() })
+addEventListener('beforeunload', e => { if (dirty) e.preventDefault() })
+
+async function render() {
+  const q = query(), view = q.view || 'find', mine = ++visit
+  const tab = { plan: q.draft && q.draft !== 'radio' ? 'files' : 'find', playlist: 'library' }[view] || view
+  $('nav').replaceChildren(...NAV.map(([id, text]) => h('a', { ...link({ view: id }), 'aria-current': id === tab ? 'page' : null }, text)))
+  const slow = setTimeout(() => { if (mine === visit) main.replaceChildren(h('p.muted', { role: 'status' }, 'Loading')) }, 250)
+  const show = (...kids) => { clearTimeout(slow); if (mine === visit) main.replaceChildren(...kids.flat().filter(Boolean)) }
+  try { await PAGES[view](q, show, () => mine === visit) }
+  catch (e) { show(problem(e)) }
+  clearTimeout(slow)
+}
+function problem(e) {
+  return e.signIn
+    ? h('div.empty', {}, h('h1', {}, 'Sign in to Yoto'), h('p.muted', {}, 'Your playlists and player come from your Yoto account.'), h('button.button.main', { onclick: () => signIn().then(render, show => 0) }, 'Sign in'))
+    : h('div.empty', { role: 'alert' }, h('h1', {}, "That didn't load"), h('p.muted', {}, e.message), h('button.button', { onclick: render }, 'Try again'))
+}
+
+function account() {
+  const b = $('#account')
+  b.hidden = false
+  b.textContent = state.signed_in ? 'Sign out' : 'Sign in'
+  b.onclick = async () => {
+    if (!state.signed_in) return signIn().then(render, () => {})
+    await api('logout', {}); state.signed_in = false; account(); render()
+  }
+}
+function signIn() {
+  return new Promise((done, fail) => {
+    let timer
+    const message = h('p.muted', { role: 'status' }, 'Yoto opens in a new tab. Come back here when it says you are signed in.')
+    const open = h('button.button.main', { type: 'button', onclick: async () => {
+      const tab = window.open('about:blank')
+      try {
+        tab.location = (await api('login', {})).url
+        message.textContent = 'Waiting for Yoto'
+        clearInterval(timer)
+        timer = setInterval(async () => {
+          const s = await api('login')
+          if (!s.done) return
+          clearInterval(timer)
+          if (s.error) { message.textContent = s.error; return }
+          state.signed_in = true; account(); dialog.close('ok'); done()
+        }, 1000)
+      } catch (e) { tab?.close(); message.textContent = e.message }
+    } }, 'Open Yoto sign-in')
+    ask(h('h2', {}, 'Sign in to Yoto'), message, h('div.buttons', {}, open, h('button.button', { value: 'no' }, 'Cancel')))
+    dialog.addEventListener('close', () => { clearInterval(timer); if (dialog.returnValue !== 'ok') fail(new Error('Not signed in.')) }, { once: true })
+  })
+}
+function ask(...kids) { dialog.returnValue = ''; dialog.replaceChildren(h('form', { method: 'dialog' }, kids)); dialog.showModal() }
+
+// Listening before sending
+function listen(t) {
+  const box = $('#player')
+  const local = !/^https?:/.test(t.src)
+  const url = (local ? '/audio?src=' + encodeURIComponent(t.src) : t.src) + (t.start ? `#t=${t.start},${t.end}` : '')
+  const sound = h('audio', { controls: true, autoplay: true, src: url, onerror: () => { say.textContent = `${t.title}: this won't play here.` } })
+  const say = h('span', {}, t.title)
+  box.replaceChildren(h('div.job', {}, h('div.row-head', {}, say, h('button.icon-button', { 'aria-label': 'Stop listening', onclick: () => { sound.pause(); box.hidden = true } }, icon('x'))), sound))
+  box.hidden = false
+}
+
+function art(src) {
+  const img = h('img.art', { alt: '', loading: 'lazy', src: src || '/icon.png', onerror: () => { img.src = '/icon.png'; img.onerror = null } })
+  return img
+}
+const pixel = (src, instead) => { const img = h('img', { alt: '', src, onerror: () => img.replaceWith(instead) }); return img }
+const coverUrl = c => c?.startsWith('embedded:') ? '/cover?src=' + encodeURIComponent(c.slice(9)) : c
+
+// Drafts survive a reload
+const drafts = {
+  get: k => JSON.parse(sessionStorage.getItem('draft:' + k)),
+  set: (k, v) => sessionStorage.setItem('draft:' + k, JSON.stringify(v)),
+  drop: k => sessionStorage.removeItem('draft:' + k),
+}
+
+const LANGS = { english: 'English', spanish: 'Spanish', portuguese: 'Portuguese', russian: 'Russian', italian: 'Italian', french: 'French', german: 'German', any: 'Any language' }
+const KINDS = {
+  books: ['Books', 'Free audiobooks', 'Title or author', 'Popular with children'],
+  podcasts: ['Podcasts', 'Podcasts', 'Show name', 'Stories for kids'],
+  radio: ['Radio', 'Radio stations', 'Station name', 'Kids stations'],
+}
+const PAGES = {
+  async find(q, show, current) {
+    const kind = q.kind || 'books', language = q.language || localStorage.language || 'english'
+    const [, title, label, shelf] = KINDS[kind]
+    const set = (more, replace) => go({ view: 'find', kind, ...(q.q ? { q: q.q } : {}), ...(kind === 'books' ? { language } : {}), ...more }, replace)
+    const box = h('input', { type: 'search', name: 'q', value: q.q || '', autocomplete: 'off' })
+    const results = h('div', { 'aria-live': 'polite' }, h('p.muted', {}, 'Searching'))
+    show(
+      h('div.row-head', {}, h('h1', {}, title), h('div.tabs', { role: 'group', 'aria-label': 'What to find' }, Object.entries(KINDS).map(([k, v]) => h('button', { 'aria-pressed': String(k === kind), onclick: () => go({ view: 'find', kind: k }) }, v[0])))),
+      h('form.search', { onsubmit: e => { e.preventDefault(); go({ view: 'find', kind, language, q: box.value.trim() }) } },
+        h('label.field.grow', {}, h('span', {}, label), box),
+        kind === 'books' && h('label.field', {}, h('span', {}, 'Language'), h('select', { onchange: e => { localStorage.language = e.target.value; set({ language: e.target.value }) } }, Object.entries(LANGS).map(([k, v]) => h('option', { value: k, selected: k === language }, v)))),
+        h('button.button.main', {}, 'Search')),
+      results)
+    let page = 1, seen = 0
+    const list = h('ul.cards')
+    const foot = h('div.buttons')
+    const load = async () => {
+      const r = await api('search?' + new URLSearchParams({ kind, q: q.q || '', language, page }))
+      if (!current()) return
+      seen += r.items.length
+      list.append(...r.items.map(i => h('li.card', {}, art(i.cover), h('div.body', {},
+        kind === 'radio' ? h('strong', {}, i.title) : h('a', link(kind === 'books' ? { view: 'plan', book: i.id } : { view: 'plan', feed: i.id }), i.title),
+        h('span.muted.small', {}, i.author),
+        h('span.muted.small', {}, [i.duration && clock(i.duration), i.reader && `read by ${i.reader}`, i.episodes && count(i.episodes, 'episode'), i.explicit && 'explicit'].filter(Boolean).join(', '))),
+        kind === 'radio' && h('div.buttons', {}, h('button.icon-button', { 'aria-label': `Listen to ${i.title}`, onclick: () => listen({ title: i.title, src: i.id }) }, icon('play')), radioButton(i)))))
+      if (page === 1) results.replaceChildren(...(seen
+        ? [h('h2', { style: 'margin-block-end:.75rem' }, q.q ? `${count(r.total, 'result')} for “${q.q}”` : shelf), kind === 'radio' ? radioBar() : '', list, foot]
+        : [h('div.empty', {}, h('p', {}, `Nothing found for “${q.q}”${kind === 'books' && language !== 'any' ? ` in ${LANGS[language]}` : ''}.`), h('p.muted', {}, kind === 'books' ? 'Only books that are out of copyright are here, so recent ones are missing.' : 'Check the spelling, or try fewer words.'),
+          h('div.buttons', {}, kind === 'books' && language !== 'any' && h('button.button', { onclick: () => set({ language: 'any' }) }, 'Search every language'), h('button.button', { onclick: () => go({ view: 'find', kind }) }, 'Clear search')))]))
+      foot.replaceChildren(seen < r.total && kind === 'books' ? h('button.button', { onclick: async e => { e.target.disabled = true; page++; try { await load() } catch (x) { page--; e.target.disabled = false; toast(x.message) } } }, `Show more (${seen} of ${r.total.toLocaleString('en')})`) : h('p.muted.small', {}, `That's all ${seen}.`))
+      foot.style.marginBlockStart = '1rem'
+    }
+    try { await load() } catch (e) { results.replaceChildren(problem(e)) }
+  },
+
+  async files(q, show) {
+    const input = (dir) => h('input', { type: 'file', multiple: true, hidden: true, ...(dir ? { webkitdirectory: '' } : { accept: 'audio/*,.m4b,.m4a,.mp3,.aac,.flac,.wav,.ogg,.opus,.aax' }), onchange: e => take([...e.target.files]) })
+    const one = input(false), folder = input(true)
+    const status = h('p.muted', { role: 'status' })
+    const take = async files => {
+      files = files.filter(f => /\.(mp3|m4a|m4b|aac|wav|flac|ogg|opus|aiff?|mp4|aaxc?)$/i.test(f.name) && !f.name.startsWith('.'))
+      if (!files.length) { status.textContent = 'No audio files in there. MP3, M4B, M4A, WAV, FLAC and OGG all work.'; return }
+      const session = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+      try {
+        for (const [i, f] of files.entries()) {
+          status.textContent = `Reading ${i + 1} of ${files.length}: ${f.name}`
+          const r = await fetch('/upload?' + new URLSearchParams({ session, name: f.name }), { method: 'POST', headers: { 'X-Yoto': '1' }, body: f })
+          if (!r.ok) throw new Error((await r.json()).error)
+        }
+        status.textContent = 'Finding the chapters'
+        const plan = await api('files', { session, names: files.map(f => f.name), folder: files[0].webkitRelativePath?.split('/')[0] || 'My playlist' })
+        drafts.set(session, plan)
+        go({ view: 'plan', draft: session })
+      } catch (e) { status.textContent = e.message }
+    }
+    const zone = h('div.drop', {
+      ondragover: e => { e.preventDefault(); zone.classList.add('over') }, ondragleave: () => zone.classList.remove('over'),
+      ondrop: async e => { e.preventDefault(); zone.classList.remove('over'); take(await dropped(e.dataTransfer)) },
+    }, h('h2', {}, 'Drop an audiobook, songs or a folder here'), h('p.muted', {}, 'One long file is split into its chapters. Several files become one track each.'),
+      h('div.buttons', {}, h('button.button.main', { onclick: () => one.click() }, 'Choose files'), h('button.button', { onclick: () => folder.click() }, 'Choose a folder')), one, folder, status)
+    show(h('h1', {}, 'My files'), zone)
+  },
+
+  async plan(q, show, current) {
+    const key = q.book || q.feed || q.draft
+    let plan = drafts.get(key)
+    if (!plan) {
+      if (q.draft) { show(h('div.empty', {}, h('h1', {}, 'Nothing here yet'), h('p.muted', {}, q.draft === 'radio' ? 'Add a station or two first.' : 'Choose your files again to carry on.'), h('button.button', { onclick: () => go(q.draft === 'radio' ? { view: 'find', kind: 'radio' } : { view: 'files' }) }, 'Go back'))); return }
+      plan = await api(q.book ? 'book?' + new URLSearchParams({ id: q.book }) : 'podcast?' + new URLSearchParams({ feed: q.feed, limit: 100 }))
+      if (q.feed) plan.tracks.forEach((t, i) => { t.off = i >= 20 })
+    }
+    if (!current()) return
+    const save = () => drafts.set(key, plan)
+    const list = h('ol.tracks'), total = h('p.muted'), send = h('button.button.main', {}, 'Send to Yoto')
+    const chosen = () => plan.tracks.filter(t => !t.off)
+    const sums = () => {
+      const c = chosen(), time = c.reduce((s, t) => s + (t.duration || 0), 0), size = c.some(t => t.stream) ? 0 : c.reduce((s, t) => s + (t.size || 0), 0)
+      total.textContent = [count(c.length, 'track'), time && clock(time), c.length > 100 && `needs ${Math.ceil(c.length / 100)} cards`, size > 475e6 && 'made smaller to fit the card'].filter(Boolean).join(', ')
+      send.disabled = !c.length
+      save()
+    }
+    const draw = focus => {
+      let n = 0
+      list.replaceChildren(...plan.tracks.map((t, i) => {
+        if (!t.off) n++
+        const move = d => { plan.tracks.splice(i + d, 0, plan.tracks.splice(i, 1)[0]); draw([i + d, d]) }
+        const pix = h('button.pix', { type: 'button', 'aria-label': `Change icon for ${t.title}`, disabled: !!t.off, onclick: () => pickIcon(t, draw) }, t.off ? '' : t.iconUrl ? pixel(t.iconUrl, String(n)) : String(n))
+        return h('li.track', { class: 'track' + (t.off ? ' off' : '') },
+          h('label.hit', {}, h('input', { type: 'checkbox', checked: !t.off, 'aria-label': `Include ${t.title}`, onchange: e => { t.off = !e.target.checked; draw() } })), pix,
+          h('input', { value: t.title, 'aria-label': 'Track title', onchange: e => { t.title = e.target.value.trim() || t.title; e.target.value = t.title; save() } }),
+          h('span.meta.muted.small.num', {}, [t.date, t.duration ? clock(t.duration) : null, t.explicit && 'explicit'].filter(Boolean).join(', ')),
+          h('div.move', {}, h('button.icon-button', { 'aria-label': `Listen to ${t.title}`, onclick: () => listen(t) }, icon('play')),
+            h('button.icon-button', { 'aria-label': `Move ${t.title} up`, 'data-m': `${i}:-1`, disabled: !i, onclick: () => move(-1) }, icon('up')),
+            h('button.icon-button', { 'aria-label': `Move ${t.title} down`, 'data-m': `${i}:1`, disabled: i === plan.tracks.length - 1, onclick: () => move(1) }, icon('down'))))
+      }))
+      if (focus) list.querySelector(`[data-m="${focus[0]}:${focus[1]}"]`)?.focus()
+      sums()
+    }
+    send.onclick = async () => {
+      send.disabled = true
+      try {
+        if (!state.signed_in) await signIn()
+        const job = await api('send', { ...plan, tracks: chosen().map(({ off, iconUrl, date, explicit, ...t }) => t) })
+        state.jobs.unshift(job); drawJobs(); poll()
+        drafts.drop(key)
+        go({ view: 'library' })
+      } catch (e) { if (e.message !== 'Not signed in.') toast(e.message) }
+      send.disabled = false
+    }
+    const flip = on => { plan.tracks.forEach(t => { t.off = !on }); draw() }
+    show(h('div.sheet', {},
+      h('div.side', {}, art(plan.thumb || coverUrl(plan.cover)),
+        h('label.field', {}, h('span', {}, 'Playlist name'), h('input', { value: plan.title, maxlength: '130', onchange: e => { plan.title = e.target.value.trim() || plan.title; e.target.value = plan.title; save() } })),
+        h('label.field', {}, h('span', {}, 'Author'), h('input', { value: plan.author || '', onchange: e => { plan.author = e.target.value; save() } })),
+        plan.reader && h('p.muted.small', {}, `Read by ${plan.reader}`),
+        plan.trim !== undefined && plan.source && h('label.check', {}, h('input', { type: 'checkbox', checked: plan.trim, onchange: e => { plan.trim = e.target.checked; save() } }), 'Cut the LibriVox announcements'),
+        plan.kind === 'podcast' && h('p.muted.small', {}, 'Episodes stream, so the player needs Wi-Fi.'),
+        plan.kind === 'radio' && h('p.muted.small', {}, 'Stations stream live, so the player needs Wi-Fi.'),
+        send),
+      h('div.wide', {}, h('div.row-head', {}, h('div', {}, h('h1', {}, plan.kind === 'radio' ? 'Stations' : plan.kind === 'podcast' ? 'Episodes' : 'Tracks'), total),
+        h('div.buttons', {}, h('button.button.quiet', { onclick: () => flip(true) }, 'All'), h('button.button.quiet', { onclick: () => flip(false) }, 'None'))), list)))
+    draw()
+    if (state.signed_in && !plan.suggested) {
+      const found = await api('suggest?' + new URLSearchParams({ titles: JSON.stringify(plan.tracks.map(t => t.title)) })).catch(() => null)
+      if (!found || !current()) return
+      plan.tracks.forEach(t => { if (!t.icon && found[t.title]) { t.icon = found[t.title].mediaId; t.iconUrl = found[t.title].url } })
+      plan.suggested = true
+      draw()
+    }
+  },
+
+  async library(q, show) {
+    const all = await api('library')
+    const list = h('ul.cards'), status = h('p.muted.small', { role: 'status' })
+    const draw = text => {
+      const found = all.filter(c => (c.title + ' ' + c.author).toLowerCase().includes(text.toLowerCase()))
+      list.replaceChildren(...found.map(c => h('li.card', {}, art(c.cover), h('div.body', {}, h('a', link({ view: 'playlist', id: c.id }), c.title), h('span.muted.small', {}, c.author), h('span.muted.small', {}, [c.podcast && 'Podcast', c.duration && clock(c.duration)].filter(Boolean).join(', '))))))
+      status.replaceChildren(found.length ? (text ? `${found.length} of ${all.length}` : `That's all ${count(all.length, 'playlist')}.`) : `No playlist matches “${text}”.`)
+    }
+    if (!all.length) { show(h('h1', {}, 'Library'), h('div.empty', {}, h('p.muted', {}, 'Playlists you make appear here. Find a free book, or use audio you already have.'), h('div.buttons', {}, h('button.button.main', { onclick: () => go({ view: 'find' }) }, 'Find a book'), h('button.button', { onclick: () => go({ view: 'files' }) }, 'Use my files')))); return }
+    const box = h('input', { type: 'search', value: q.q || '', 'aria-label': 'Search your playlists', placeholder: 'Search', oninput: e => { history.replaceState({}, '', '/?' + new URLSearchParams({ view: 'library', ...(e.target.value ? { q: e.target.value } : {}) })); draw(e.target.value) } })
+    show(h('div.row-head', {}, h('h1', {}, 'Library'), h('div', {}, box)), list, status)
+    draw(q.q || '')
+  },
+
+  async playlist(q, show, current) {
+    let card = await api('playlist?' + new URLSearchParams({ id: q.id })), was
+    const list = h('ol.tracks'), save = h('button.button.main', {}, 'Save changes'), undo = h('button.button', {}, 'Undo changes')
+    const name = h('input', { maxlength: '140', oninput: e => { card.title = e.target.value; changed() } })
+    const total = h('p.muted')
+    const changed = () => { dirty = JSON.stringify(card) !== was; save.hidden = undo.hidden = !dirty; total.textContent = `${count(card.chapters.length, 'track')}, ${clock(card.chapters.reduce((s, c) => s + c.duration, 0))}` }
+    const draw = focus => {
+      list.replaceChildren(...card.chapters.map((c, i) => {
+        const move = d => { card.chapters.splice(i + d, 0, card.chapters.splice(i, 1)[0]); draw([i + d, d]) }
+        return h('li.track', {}, h('span.muted.small.num', { style: 'inline-size:1.5rem;text-align:end' }, String(i + 1)), h('span.pix', {}, c.icon ? pixel(c.icon, String(i + 1)) : String(i + 1)),
+          h('input', { value: c.title, 'aria-label': 'Track title', oninput: e => { c.title = e.target.value; changed() } }), h('span.meta.muted.small.num', {}, c.duration ? clock(c.duration) : ''),
+          h('div.move', {}, h('button.icon-button', { 'aria-label': `Move ${c.title} up`, 'data-m': `${i}:-1`, disabled: !i, onclick: () => move(-1) }, icon('up')),
+            h('button.icon-button', { 'aria-label': `Move ${c.title} down`, 'data-m': `${i}:1`, disabled: i === card.chapters.length - 1, onclick: () => move(1) }, icon('down')),
+            h('button.icon-button', { 'aria-label': `Remove ${c.title}`, disabled: card.chapters.length === 1, onclick: () => { card.chapters.splice(i, 1); draw() } }, icon('x'))))
+      }))
+      if (focus) list.querySelector(`[data-m="${focus[0]}:${focus[1]}"]`)?.focus()
+      changed()
+    }
+    const reset = c => { card = structuredClone(c); was = JSON.stringify(c); name.value = card.title; draw() }
+    const original = () => JSON.parse(was)
+    undo.onclick = () => reset(original())
+    save.onclick = async () => {
+      save.disabled = true; save.textContent = 'Saving'
+      try { const c = await api('playlist', { id: card.id, title: card.title, chapters: card.chapters.map(({ key, title }) => ({ key, title })) }); if (current()) reset(c); toast('Saved to Yoto.') }
+      catch (e) { toast(e.message) }
+      save.disabled = false; save.textContent = 'Save changes'
+    }
+    const remove = () => {
+      ask(h('h2', {}, `Delete “${original().title}”?`), h('p', {}, "Yoto can't bring it back, and a card linked to it will stop working."), h('div.buttons', {}, h('button.button.danger', { value: 'yes' }, 'Delete playlist'), h('button.button', { value: 'no', autofocus: true }, 'Keep it')))
+      dialog.addEventListener('close', async () => { if (dialog.returnValue !== 'yes') return; try { await api('delete', { id: card.id }); dirty = false; go({ view: 'library' }); toast('Playlist deleted.') } catch (e) { toast(e.message) } }, { once: true })
+    }
+    show(h('div.sheet', {}, h('div.side', {}, art(card.cover), h('label.field', {}, h('span', {}, 'Playlist name'), name),
+      h('div.buttons', {}, save, undo),
+      h('div.buttons', {}, h('button.button', { onclick: () => playOn(card.id) }, 'Play on the player'),
+        card.podcast && h('button.button', { onclick: async () => { try { state.jobs.unshift(await api('refresh', { id: card.id })); drawJobs(); poll() } catch (e) { toast(e.message) } } }, 'Get new episodes'),
+        h('button.button.danger', { onclick: remove }, 'Delete')),
+      h('p.note.small', {}, 'To put this on a card, open it in the Yoto phone app, tap Link to a card, and hold the card to your phone.')),
+      h('div.wide', {}, h('div', {}, h('h1', {}, 'Tracks'), total), list)))
+    reset(card)
+  },
+
+  async player(q, show, current) {
+    const players = await api('players')
+    if (!players.length) { show(h('h1', {}, 'Player'), h('p.muted', {}, 'No player on this account yet. Set it up in the Yoto phone app first.')); return }
+    const id = players.some(p => p.deviceId === q.id) ? q.id : players[0].deviceId
+    const d = await api('player?' + new URLSearchParams({ id }))
+    const me = players.find(p => p.deviceId === id), st = d.status || {}
+    let cfg = d.config
+    const saved = h('p.muted.small', { role: 'status' })
+    const change = async (changes, back) => {
+      saved.textContent = 'Saving'
+      try { cfg = (await api('player', { id, changes })).config; saved.textContent = 'Saved' }
+      catch (e) { back(); saved.textContent = ''; toast(e.message) }
+    }
+    const send = (what, body) => api('command', { id, do: what, body }).then(() => { if (!me.online) toast('The player is offline, so nothing will happen until it reconnects.') }, e => toast(e.message))
+    const slider = (label, key, max = 16) => {
+      const out = h('span.num', {}, `${cfg[key]} of ${max}`)
+      const s = h('input', { type: 'range', 'aria-label': label, min: '0', max: String(max), value: cfg[key], oninput: () => { out.textContent = `${s.value} of ${max}` }, onchange: () => change({ [key]: s.value }, () => { s.value = cfg[key]; out.textContent = `${cfg[key]} of ${max}` }) })
+      return h('label.field', {}, h('span.value', {}, label, out), s)
+    }
+    const time = (label, key) => { const s = h('input', { type: 'time', value: cfg[key], onchange: () => s.value && change({ [key]: s.value }, () => { s.value = cfg[key] }) }); return h('label.field', {}, h('span', {}, label), s) }
+    const pick = (label, key, options) => {
+      if (!options.some(([v]) => String(v) === String(cfg[key]))) options = [[cfg[key], String(cfg[key])], ...options]
+      const s = h('select', { onchange: () => change({ [key]: s.value }, () => { s.value = cfg[key] }) }, options.map(([v, t]) => h('option', { value: String(v), selected: String(v) === String(cfg[key]) }, t)))
+      return h('label.field', {}, h('span', {}, label), s)
+    }
+    const toggle = (label, key) => { const s = h('input', { type: 'checkbox', checked: cfg[key] === true, onchange: () => change({ [key]: s.checked }, () => { s.checked = cfg[key] }) }); return h('label.check', {}, s, label) }
+    const light = [['auto', 'Automatic'], ['0', 'Off'], ['10', 'Dim'], ['50', 'Medium'], ['100', 'Bright']]
+    const volume = st.userVolumePercentage
+    const loud = h('span.num', {}, volume != null ? `${volume}%` : '')
+    const now = h('input', { type: 'range', 'aria-label': 'Volume', min: '0', max: '100', value: String(volume ?? 30), oninput: () => { loud.textContent = now.value + '%' }, onchange: () => send('volume', { volume: +now.value }) })
+    show(h('div.row-head', {}, h('div', {}, h('h1', {}, d.name || me.name), h('p.muted', {}, [me.online ? 'Online' : 'Offline', st.batteryLevelPercentage != null && `battery ${st.batteryLevelPercentage}%${st.isCharging ? ', charging' : ''}`].filter(Boolean).join(', '))),
+      players.length > 1 && h('label.field', {}, h('span', {}, 'Player'), h('select', { onchange: e => go({ view: 'player', id: e.target.value }) }, players.map(p => h('option', { value: p.deviceId, selected: p.deviceId === id }, p.name))))),
+      h('section.panel', {}, h('h2', {}, 'Now'), h('label.field', {}, h('span.value', {}, 'Volume', loud), now),
+        h('div.buttons', {}, ['pause', 'resume', 'stop'].map(c => h('button.button', { onclick: () => send(c) }, c[0].toUpperCase() + c.slice(1))),
+          [15, 30, 60].map(m => h('button.button', { onclick: () => send('sleep', { seconds: m * 60 }).then(() => toast(`Stops in ${m} minutes.`)) }, `Stop in ${m} min`)))),
+      h('section.panel', {}, h('div.row-head', {}, h('h2', {}, 'Limits and night mode'), saved),
+        h('div.settings', {}, slider('Loudest by day', 'maxVolumeLimit'), slider('Loudest at night', 'nightMaxVolumeLimit'), time('Day starts', 'dayTime'), time('Night starts', 'nightTime'),
+          pick('Screen by day', 'dayDisplayBrightness', light), pick('Screen at night', 'nightDisplayBrightness', light),
+          pick('Turn off when idle', 'shutdownTimeout', [['900', '15 minutes'], ['1800', '30 minutes'], ['3600', '1 hour'], ['7200', '2 hours'], ['0', 'Never']]),
+          h('div', {}, toggle('Limit headphone volume too', 'headphonesVolumeLimited'), toggle('Allow Bluetooth headphones', 'btHeadphonesEnabled')))))
+  },
+}
+
+async function playOn(card) {
+  try {
+    const players = await api('players')
+    const p = players.find(x => x.online)
+    if (!p) throw new Error('No player is online.')
+    await api('command', { id: p.deviceId, do: 'play', body: { uri: `https://yoto.io/${card}` } })
+    toast(`Sent to ${p.name}.`)
+  } catch (e) { toast(e.message) }
+}
+function radioButton(i) {
+  const has = () => drafts.get('radio')?.tracks.some(t => t.src === i.id)
+  const b = h('button.button', { onclick: () => {
+    const plan = drafts.get('radio') || { kind: 'radio', title: 'Radio', author: '', tracks: [], suggested: true }
+    if (has()) plan.tracks = plan.tracks.filter(t => t.src !== i.id)
+    else plan.tracks.push({ title: i.title, src: i.id, stream: i.stream, duration: 0, size: 0 })
+    if (!plan.cover && i.cover) plan.cover = i.cover
+    plan.tracks.length ? drafts.set('radio', plan) : drafts.drop('radio')
+    b.textContent = has() ? 'Remove' : 'Add'
+    $('#radio')?.replaceWith(radioBar())
+  } }, has() ? 'Remove' : 'Add')
+  return b
+}
+function radioBar() {
+  const n = drafts.get('radio')?.tracks.length || 0
+  return h('div#radio', { id: 'radio', style: 'margin-block-end:1rem', hidden: !n }, h('button.button.main', { onclick: () => go({ view: 'plan', draft: 'radio' }) }, `Continue with ${count(n, 'station')}`))
+}
+async function pickIcon(t, draw) {
+  const grid = h('div.icon-grid'), note = h('p.muted.small', { role: 'status' })
+  const box = h('input', { type: 'search', placeholder: 'rabbit', oninput: () => { clearTimeout(box.wait); box.wait = setTimeout(find, 200) } })
+  const choose = (icon, url) => { t.icon = icon; t.iconUrl = url; dialog.close(); draw() }
+  const find = async () => {
+    try {
+      const found = await api('icons?' + new URLSearchParams({ q: box.value }))
+      grid.replaceChildren(...found.map(i => h('button.pix', { type: 'button', title: i.title, 'aria-label': i.title, onclick: () => choose(i.mediaId, i.url) }, h('img', { src: i.url, alt: '', loading: 'lazy' }))))
+      note.textContent = found.length ? '' : 'No icon with that name.'
+    } catch (e) { note.textContent = e.signIn ? "Sign in to choose from Yoto's icons." : e.message }
+  }
+  ask(h('h2', {}, `Icon for “${t.title}”`), h('label.field', {}, h('span', {}, "Search Yoto's icons"), box), grid, note, h('div.buttons', {}, h('button.button', { type: 'button', onclick: () => choose(null, null) }, 'Use the track number'), h('button.button', { value: 'no' }, 'Cancel')))
+  find()
+}
+async function dropped(data) {
+  const out = []
+  const walk = async e => {
+    if (e.isFile) out.push(await new Promise((a, b) => e.file(a, b)))
+    else { const r = e.createReader(); for (let part; (part = await new Promise((a, b) => r.readEntries(a, b))).length;) for (const x of part) await walk(x) }
+  }
+  for (const e of [...data.items].map(i => i.webkitGetAsEntry()).filter(Boolean)) await walk(e)
+  return out
+}
+
+// Sending
+const hiddenJobs = new Set()
+let polling
+function drawJobs() {
+  $('#jobs').replaceChildren(...state.jobs.filter(j => !hiddenJobs.has(j.id)).slice(0, 3).map(j => {
+    const done = j.steps.filter(s => s.state === 'done').length, now = j.steps.find(s => !['waiting', 'done', 'failed'].includes(s.state))
+    const missed = j.steps.filter(s => s.notice_missed).length
+    const act = what => api('job', { id: j.id, do: what }).then(poll, e => toast(e.message))
+    const close = h('button.icon-button', { 'aria-label': 'Hide', onclick: () => { hiddenJobs.add(j.id); drawJobs() } }, icon('x'))
+    return h('div.job', { style: 'margin-block-start:.6rem' }, h('div.row-head', { style: 'flex-wrap:nowrap' }, h('strong', {}, j.title), j.state === 'working' ? h('button.button.quiet', { onclick: () => act('cancel') }, 'Cancel') : close),
+      j.state === 'working' && [h('progress', { max: j.steps.length, value: done, 'aria-label': 'Progress' }), h('p.muted.small', {}, done === j.steps.length ? 'Making the playlist' : `${done} of ${j.steps.length} done${now ? `, ${now.state} ${now.title}` : ''}`)],
+      j.state === 'done' && [h('p.small', {}, j.cards.length > 1 ? `In your Yoto library as ${j.cards.length} playlists.` : 'In your Yoto library.'), missed ? h('p.muted.small', {}, `No LibriVox announcement found on ${count(missed, 'track')}.`) : null, h('button.button', { onclick: () => { hiddenJobs.add(j.id); drawJobs(); go({ view: 'playlist', id: j.cards[0].id }) } }, 'Open it')],
+      j.state === 'failed' && [h('p.small', { role: 'alert' }, j.error), h('button.button', { onclick: () => act('retry') }, 'Retry what failed')],
+      j.state === 'cancelled' && [h('p.small', {}, 'Cancelled. Nothing was added.'), h('button.button', { onclick: () => act('retry') }, 'Start again')])
+  }))
+}
+async function poll() {
+  clearTimeout(polling)
+  const before = Object.fromEntries(state.jobs.map(j => [j.id, j.state]))
+  try { state = await api('state') } catch { return }
+  drawJobs(); account()
+  if (state.jobs.some(j => j.state === 'done' && before[j.id] === 'working') && query().view === 'library') render()
+  if (state.jobs.some(j => j.state === 'working')) polling = setTimeout(poll, 800)
+}
+poll().then(render)
+</script>
+</body>
+</html>

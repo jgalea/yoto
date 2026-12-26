@@ -1,0 +1,47 @@
+# yoto
+
+Put audiobooks, podcasts and radio on Yoto Make Your Own cards, and manage the player, from the Mac.
+
+- Free LibriVox audiobooks, with the spoken announcements at the start and end of each chapter cut off
+- Your own files: an M4B splits at its chapter markers, a long MP3 at its pauses, a folder becomes one playlist
+- Podcasts and radio stations as streaming playlists, with a refresh for new episodes
+- Icons matched from Yoto's own set by track title, or a pixel number
+- Rename, reorder and delete playlists; set volume limits, night mode and sleep timer
+
+## Install
+
+Needs `uv`, `ffmpeg`, and `whisper-cli` with a ggml model for cutting announcements.
+
+```bash
+uv sync
+```
+
+Create a Public Client at [dashboard.yoto.dev](https://dashboard.yoto.dev) with the callback `http://127.0.0.1:8787/callback`, then:
+
+```bash
+yoto setup <client-id>
+yoto login
+```
+
+## Use
+
+```bash
+yoto app                                  # the app, at http://127.0.0.1:8765
+yoto search peter rabbit
+yoto add <id from search> --tracks 1-3
+yoto add ~/Audiobooks/book.m4b
+yoto add https://example.com/feed.xml --episodes 10
+yoto library
+yoto player --max-volume 10 --night-volume 6
+yoto play "Peter Rabbit"
+```
+
+`--json` before the command gives machine-readable output, and `yoto add --dry-run` shows what would be sent.
+
+Yoto has no way to link a card from a computer. Open the playlist in the Yoto phone app, tap Link to a card, and hold the card to the phone.
+
+The sign-in is kept in the macOS Keychain (service `yoto-tool`). Before an edit or delete, the playlist's data is saved to `~/.config/yoto/backups`.
+
+## Tests
+
+`tests/run.sh` runs against a stand-in for Yoto's servers. `tests/demo.py 8791` runs the app against it.

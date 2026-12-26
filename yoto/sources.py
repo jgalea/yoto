@@ -1,0 +1,199 @@
+import json
+import re
+import urllib.parse
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+from html import unescape
+from pathlib import Path
+
+from . import audio
+from .api import YotoError, http
+
+LANGUAGES = {"english": "eng", "spanish": "spa", "portuguese": "por", "russian": "rus",
+             "italian": "ita", "french": "fre OR fra", "german": "ger OR deu"}
+AGENT = {"User-Agent": "yoto-tool/0.1"}
+
+
+def fetch(url, params=None):
+    status, body = http("GET", url + ("?" + urllib.parse.urlencode(params, doseq=True) if params else ""),
+                        headers=AGENT, timeout=30)
+    if status != 200:
+        raise YotoError(f"{urllib.parse.urlsplit(url).hostname} answered with HTTP {status}.")
+    return body
+
+
+def seconds(value):
+    if not value:
+        return 0
+    try:
+        total = 0.0
+        for part in str(value).split(":"):
+            total = total * 60 + float(part)
+        return total
+    except ValueError:
+        return 0
+
+
+def plain(value):
+    text = " ".join(value) if isinstance(value, list) else str(value or "")
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", text))).strip()
+
+
+def reader(description):
+    text = " ".join(description) if isinstance(description, list) else str(description or "")
+    lines = unescape(re.sub(r"<(br|/p|/div)[^>]*>", "\n", text))
+    m = re.search(r"\b[Rr]ead (?:in \w+ )?by ([^\n]{2,80})", re.sub(r"<[^>]+>", "", lines))
+    if not m or re.match(r"(?i)libri ?vox|volunteers|various|a |the ", m.group(1)):
+        return None
+    # Descriptions often run straight on after the name, so take two full words plus any initials.
+    name, full = [], 0
+    for word in m.group(1).split():
+        bare = word.strip(".,;:()")
+        if full == 2 or not bare[:1].isupper() or bare in ("With", "For", "This", "In", "The", "A", "An", "It"):
+            break
+        name.append(word if len(bare) == 1 else bare)
+        full += len(bare) > 1
+        if len(bare) > 1 and word[-1] in ".,;:":
+            break
+    return " ".join(name) or None
+
+
+def book_title(title):
+    return re.sub(r",? by [A-Z][\w. ]+$", "", plain(title))
+
+
+def search_books(query="", language="english", page=1, rows=24):
+    terms = ["collection:librivoxaudio"]
+    words = re.findall(r"[\w'’]+", query)
+    if words:
+        terms += [f"(title:({w}) OR creator:({w}))" for w in (re.sub("['’]", " ", w).strip() for w in words) if w]
+    else:
+        terms.append("subject:(children OR fairy OR juvenile)")
+    if language in LANGUAGES:
+        terms.append(f"language:({LANGUAGES[language]})")
+    data = json.loads(fetch("https://archive.org/advancedsearch.php", {
+        "q": " AND ".join(terms), "fl[]": ["identifier", "title", "creator", "runtime", "description", "downloads"],
+        "sort[]": "downloads desc", "rows": rows, "page": page, "output": "json"}))
+    if "response" not in data:
+        raise YotoError("The Internet Archive couldn't run that search.")
+    return {"total": data["response"]["numFound"], "items": [{
+        "id": d["identifier"], "title": book_title(d.get("title")), "author": plain(d.get("creator")),
+        "duration": seconds(d.get("runtime") if not isinstance(d.get("runtime"), list) else d["runtime"][0]),
+        "reader": reader(d.get("description")),
+        "cover": f"https://archive.org/services/img/{d['identifier']}",
+    } for d in data["response"]["docs"]]}
+
+
+def clean_title(title):
+    title = re.sub(r"^\s*\d+\s*[-–:.]\s*", "", title or "").strip()
+    return "" if re.fullmatch(r"\w*_\w*", title) else title
+
+
+def book(identifier):
+    identifier = identifier.rstrip("/").split("/")[-1]
+    data = json.loads(fetch(f"https://archive.org/metadata/{urllib.parse.quote(identifier)}"))
+    if not data.get("files"):
+        raise YotoError(f"No book called {identifier} on the Internet Archive.")
+    meta = data["metadata"]
+    base = f"https://archive.org/download/{identifier}/"
+    mp3 = [f for f in data["files"] if f["name"].lower().endswith(".mp3")]
+    chosen = [f for f in mp3 if f.get("source") == "original"] or [f for f in mp3 if "64Kbps" in f.get("format", "")]
+    if not chosen:
+        raise YotoError("This recording has no MP3 files.")
+    natural = lambda f: [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", f["name"])]
+    tracks = [{"title": clean_title(f.get("title")) or f"Chapter {i}", "src": base + urllib.parse.quote(f["name"]),
+               "start": 0, "end": None, "duration": seconds(f.get("length")), "size": int(f.get("size", 0))}
+              for i, f in enumerate(sorted(chosen, key=natural), 1)]
+    art = [f for f in data["files"] if f["name"].lower().endswith((".jpg", ".jpeg")) and "thumb" not in f["name"].lower()]
+    art.sort(key=lambda f: int(f.get("size", 0)), reverse=True)
+    about = plain(meta.get("description"))
+    return {"kind": "book", "title": book_title(meta.get("title")), "author": plain(meta.get("creator")),
+            "description": about[:600], "reader": reader(meta.get("description")), "trim": "librivoxaudio" in str(meta.get("collection")),
+            "cover": base + urllib.parse.quote(art[0]["name"]) if art else None,
+            "thumb": f"https://archive.org/services/img/{identifier}",
+            "source": f"https://archive.org/details/{identifier}", "tracks": tracks}
+
+
+def files(paths):
+    found = []
+    for p in map(lambda x: Path(x).expanduser().resolve(), paths):
+        found += [f for f in p.rglob("*") if f.suffix.lower() in audio.AUDIO] if p.is_dir() else [p]
+    natural = lambda f: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", str(f))]
+    found = sorted((f for f in found if not f.name.startswith(".")), key=natural)
+    if not found:
+        raise YotoError("No audio files there.")
+    missing = [f.name for f in found if not f.exists()]
+    if missing:
+        raise YotoError(f"Can't find {missing[0]}.")
+    info = [(f, audio.probe(f)) for f in found]
+    tracks = []
+    for f, i in info:
+        name = (i["title"] if len(info) > 1 else None) or i["title"] or f.stem
+        whole = [{"title": clean_title(name) or f.stem, "start": 0, "end": i["duration"]}]
+        if len(info) == 1 and len(i["chapters"]) > 1:
+            parts = i["chapters"]
+        elif len(info) == 1 and i["duration"] > 1200:
+            parts = audio.chapters_from_silence(f, i["duration"])
+        else:
+            parts = whole
+        tracks += [{"title": p["title"], "src": str(f), "start": p["start"], "end": p["end"],
+                    "duration": p["end"] - p["start"],
+                    "size": int(f.stat().st_size * (p["end"] - p["start"]) / i["duration"])}
+                   for p in audio.fit_tracks(f, parts)]
+    first = info[0][1]
+    single = len(info) == 1
+    title = first["album"] or (first["title"] if single else None) or (found[0].stem if single else found[0].parent.name)
+    return {"kind": "files", "title": title, "author": first["author"] or "", "description": "", "trim": False,
+            "cover": f"embedded:{found[0]}" if audio.cover(found[0]) else None, "tracks": tracks}
+
+
+def search_podcasts(query):
+    data = json.loads(fetch("https://itunes.apple.com/search", {"media": "podcast", "term": query, "limit": 24}))
+    return {"total": len(data["results"]), "items": [{
+        "id": r["feedUrl"], "title": r["collectionName"], "author": r.get("artistName", ""),
+        "cover": r.get("artworkUrl600"), "episodes": r.get("trackCount"),
+        "explicit": r.get("collectionExplicitness") == "explicit",
+    } for r in data["results"] if r.get("feedUrl")]}
+
+
+def podcast(feed, limit=30):
+    if not feed.startswith(("https://", "http://")):
+        raise YotoError("That isn't a feed address.")
+    try:
+        channel = ET.fromstring(fetch(feed)).find("channel")
+    except ET.ParseError:
+        channel = None
+    if channel is None:
+        raise YotoError("That address isn't a podcast feed.")
+    it = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
+    tracks = []
+    for item in channel.findall("item"):
+        enclosure = item.find("enclosure")
+        if enclosure is None or not enclosure.get("url"):
+            continue
+        try:
+            date = parsedate_to_datetime(item.findtext("pubDate")).date().isoformat()
+        except (TypeError, ValueError):
+            date = None
+        tracks.append({"title": plain(item.findtext("title")) or "Episode", "src": enclosure.get("url"), "date": date,
+                       "stream": "aac" if "m4a" in (enclosure.get("type") or "") or "mp4" in (enclosure.get("type") or "") else "mp3",
+                       "duration": seconds(item.findtext(it + "duration")), "size": int(re.sub(r"\D", "", enclosure.get("length") or "") or 0),
+                       "explicit": (item.findtext(it + "explicit") or "").lower() in ("yes", "true", "explicit")})
+        if len(tracks) >= min(limit, 100):
+            break
+    if not tracks:
+        raise YotoError("This podcast has no episodes to play.")
+    art = channel.find(it + "image")
+    return {"kind": "podcast", "title": plain(channel.findtext("title")), "author": plain(channel.findtext(it + "author")),
+            "description": plain(channel.findtext("description"))[:600], "trim": False, "feed": feed,
+            "cover": art.get("href") if art is not None else channel.findtext("image/url"), "tracks": tracks}
+
+
+def search_radio(query):
+    data = json.loads(fetch("https://all.api.radio-browser.info/json/stations/search", {
+        "name": query, "limit": 40, "hidebroken": "true", "order": "votes", "reverse": "true"}))
+    return {"total": len(data), "items": [{
+        "id": s["url_resolved"] or s["url"], "title": s["name"].strip(), "author": s.get("country", ""),
+        "cover": s.get("favicon") if (s.get("favicon") or "").startswith("https") else None,
+        "stream": "aac" if "AAC" in s.get("codec", "").upper() else "mp3", "bitrate": s.get("bitrate"),
+    } for s in data if s.get("codec", "").upper() in ("MP3", "AAC", "AAC+") and not s.get("hls")]}
