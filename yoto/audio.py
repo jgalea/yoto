@@ -32,9 +32,14 @@ def run(*args):
                           stdin=subprocess.DEVNULL)
 
 
+def only(path):
+    # A file can name other files or web addresses inside it. ffmpeg must open this one and nothing online.
+    return ["-protocol_whitelist", "file", "-i", f"file:{path}"]
+
+
 def probe(path):
     name = Path(path).name
-    r = run("ffprobe", "-v", "error", "-show_format", "-show_streams", "-show_chapters", "-of", "json", path)
+    r = run("ffprobe", "-v", "error", "-show_format", "-show_streams", "-show_chapters", "-of", "json", *only(path))
     data = json.loads(r.stdout or "{}")
     audio = next((s for s in data.get("streams", []) if s.get("codec_type") == "audio"), None)
     if Path(path).suffix.lower() in (".aax", ".aaxc") or (audio and audio.get("codec_tag_string") in ("drms", "aavd")):
@@ -56,7 +61,7 @@ def silences(path, start=0, length=None, minimum=0.35):
     args = ["ffmpeg", "-hide_banner", "-nostats", "-ss", start]
     if length:
         args += ["-t", length]
-    r = run(*args, "-i", path, "-vn", "-af", f"silencedetect=n=-35dB:d={minimum}", "-f", "null", "-")
+    r = run(*args, *only(path), "-vn", "-af", f"silencedetect=n=-35dB:d={minimum}", "-f", "null", "-")
     found, begin = [], None
     for kind, value in re.findall(r"silence_(start|end): (-?[\d.]+)", r.stderr):
         if kind == "start":
@@ -107,7 +112,7 @@ def transcribe(path, start, length):
     if not model():
         return []
     with tempfile.TemporaryDirectory() as tmp:
-        run("ffmpeg", "-v", "error", "-y", "-ss", start, "-t", length, "-i", path,
+        run("ffmpeg", "-v", "error", "-y", "-ss", start, "-t", length, *only(path),
             "-vn", "-ar", 16000, "-ac", 1, f"{tmp}/a.wav")
         run("whisper-cli", "-m", model(), "-f", f"{tmp}/a.wav", "-l", "auto", "-oj", "-of", f"{tmp}/out", "-np")
         try:
@@ -166,7 +171,7 @@ def cut(src, dest_base, start, end, small=False):
     copy = codec in ("mp3", "aac") and not small
     dest = Path(f"{dest_base}{'.mp3' if copy and codec == 'mp3' else '.m4a'}")
     encode = ["-c:a", "copy"] if copy else ["-c:a", "aac", "-b:a", "64k", "-ac", "1"]
-    r = run("ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", src,
+    r = run("ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", *only(src),
             "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1", *encode, dest)
     if r.returncode or not dest.exists() or abs(probe(dest)["duration"] - (end - start)) > 2:
         raise AudioError(f"Couldn't prepare a track from {Path(src).name}. {r.stderr.strip()[-200:]}")
@@ -174,6 +179,6 @@ def cut(src, dest_base, start, end, small=False):
 
 
 def cover(path):
-    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-an", "-frames:v", "1", "-c:v", "mjpeg",
+    r = subprocess.run(["ffmpeg", "-v", "error", *only(path), "-an", "-frames:v", "1", "-c:v", "mjpeg",
                         "-f", "image2pipe", "-"], capture_output=True, stdin=subprocess.DEVNULL)
     return r.stdout or None

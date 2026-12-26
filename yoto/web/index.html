@@ -179,7 +179,7 @@ let state = { signed_in: false, jobs: [] }
 async function api(path, body) {
   let r
   try {
-    r = await fetch('/api/' + path, body === undefined ? {} : { method: 'POST', headers: { 'X-Yoto': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    r = await fetch('/api/' + path, body === undefined ? { headers: { 'X-Yoto': '1' } } : { method: 'POST', headers: { 'X-Yoto': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   } catch { throw new Error("The Yoto app isn't running. Open it again, then retry.") }
   const data = await r.json()
   if (data?.sign_in) { state.signed_in = false; account() }

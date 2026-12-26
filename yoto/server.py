@@ -20,6 +20,22 @@ def upload_folder(session):
     return UPLOADS / session
 
 
+def inside_uploads(src):
+    path = Path(src).resolve()
+    return path if path.is_relative_to(UPLOADS.resolve()) and path.is_file() else None
+
+
+def check_plan(plan):
+    """The page may send files it uploaded and web addresses, never another path on this Mac."""
+    cover = plan.get("cover")
+    if cover and not (inside_uploads(cover[9:]) if cover.startswith("embedded:") else cover.startswith(("https://", "http://"))):
+        raise api.YotoError("That cover can't be used.")
+    for t in plan["tracks"]:
+        if not (t["src"].startswith(("https://", "http://")) or not t.get("stream") and inside_uploads(t["src"])):
+            raise api.YotoError(f"{t['title']} isn't one of your uploaded files. Choose the files again.")
+    return plan
+
+
 def summary(card):
     meta = card.get("metadata") or {}
     media = meta.get("media") or {}
@@ -81,13 +97,13 @@ def post(path, body):
         return {}
     if path == "/api/files":
         folder = upload_folder(body["session"])
-        plan = sources.files([folder / Path(n).name for n in body["names"]])
+        plan = sources.files([f for n in body["names"] if (f := inside_uploads(folder / Path(n).name))])
         if body.get("folder") and plan["title"] == body["session"]:
             plan["title"] = body["folder"]
         return plan
     if path == "/api/send":
         api.access_token()
-        job = jobs.Job(body)
+        job = jobs.Job(check_plan(body))
         job.start()
         return job.view()
     if path == "/api/job":
@@ -136,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             self.json({"error": "Not allowed."}, 403)
             return False
-        if self.command == "POST" and self.headers.get("X-Yoto") != "1":
+        if (self.command == "POST" or self.path.startswith("/api/")) and self.headers.get("X-Yoto") != "1":
             self.close_connection = True
             self.json({"error": "Not allowed."}, 403)
             return False
@@ -167,7 +183,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/audio":
             return self.audio(q.get("src", ""))
         if url.path == "/cover":
-            data = audio.cover(self.inside_uploads(q.get("src", ""))) if self.inside_uploads(q.get("src", "")) else None
+            path = inside_uploads(q.get("src", ""))
+            data = audio.cover(path) if path else None
             return self.send(data, "image/jpeg") if data else self.send(b"", status=404)
         if url.path == "/icon.png":
             return self.send((PAGE.parent / "icon.png").read_bytes(), "image/png")
@@ -199,12 +216,8 @@ class Handler(BaseHTTPRequestHandler):
                 length -= len(chunk)
         return {}
 
-    def inside_uploads(self, src):
-        path = Path(src).resolve()
-        return path if path.is_relative_to(UPLOADS.resolve()) and path.is_file() else None
-
     def audio(self, src):
-        path = self.inside_uploads(src)
+        path = inside_uploads(src)
         if not path:
             return self.send(b"", status=404)
         size = path.stat().st_size

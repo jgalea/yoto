@@ -1,3 +1,4 @@
+import http.client
 import json
 import os
 import subprocess
@@ -7,6 +8,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TMP = tempfile.TemporaryDirectory()
 os.environ |= {"YOTO_CONFIG": TMP.name + "/config", "YOTO_CACHE": TMP.name + "/cache",
@@ -16,7 +18,7 @@ from fake_yoto import Fake  # noqa: E402
 
 FAKE = Fake()
 os.environ |= {"YOTO_API": FAKE.url, "YOTO_LOGIN": FAKE.url}
-from yoto import api, audio, icons, jobs, sources, store  # noqa: E402
+from yoto import api, audio, icons, jobs, server, sources, store  # noqa: E402
 
 
 def sign_in():
@@ -194,6 +196,51 @@ class Tests(unittest.TestCase):
         job = jobs.Job({"title": "x", "tracks": [{"title": "t", "src": "http://169.254.169.254/x.mp3"}]})
         self.assertEqual(finish(job).state, "failed")
         self.assertIn("Internet Archive", job.error)
+
+    def test_page_cannot_reach_files_or_addresses_it_should_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            secret = tone(Path(tmp) / "private.mp3", 3)
+            session = server.UPLOADS / "abcdefgh1234"
+            session.mkdir(parents=True, exist_ok=True)
+            mine = tone(session / "mine.mp3", 3)
+            (session / "link.mp3").symlink_to(secret)
+            plan = lambda src, **more: {"title": "x", "tracks": [{"title": "t", "src": str(src)}]} | more
+            server.check_plan(plan(mine, cover=f"embedded:{mine}"))
+            server.check_plan(plan("https://archive.org/x.mp3", cover="https://archive.org/x.jpg"))
+            for bad in (plan(secret), plan(session / "link.mp3"), plan(f"{session}/../../../private.mp3"), plan("concat:/etc/hosts"),
+                        plan(mine, cover=str(secret)), plan(mine, cover=f"embedded:{secret}"), plan(mine, cover="file:///etc/hosts")):
+                with self.assertRaises(api.YotoError):
+                    server.check_plan(bad)
+
+    def test_fetch_refuses_private_addresses(self):
+        port = FAKE.url.rsplit(":", 1)[1]
+        for url in (FAKE.url, f"http://localhost:{port}/r.png"):
+            with self.assertRaisesRegex(api.YotoError, "private network"):
+                sources.fetch(url)
+        with self.assertRaises(api.YotoError):
+            sources.fetch("file:///etc/hosts")
+
+    def test_feed_cannot_name_a_local_cover(self):
+        for cover, kept in (("/etc/hosts", None), ("embedded:/etc/hosts", None), ("https://example.com/a.jpg", "https://example.com/a.jpg")):
+            feed = f'<rss xmlns:i="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>x</title><i:image href="{cover}"/><item><title>e</title><enclosure url="https://example.com/e.mp3"/></item></channel></rss>'
+            with mock.patch.object(sources, "fetch", return_value=feed.encode()):
+                self.assertEqual(sources.podcast("https://example.com/feed")["cover"], kept)
+
+    def test_other_sites_are_refused(self):
+        web = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        def ask(path, method="GET", **headers):
+            c = http.client.HTTPConnection("127.0.0.1", web.server_port, timeout=5)
+            c.request(method, path, headers={k.replace("_", "-"): v for k, v in headers.items()})
+            return c.getresponse().status
+        self.assertEqual(ask("/"), 200)
+        self.assertEqual(ask("/api/state", X_Yoto="1"), 200)
+        self.assertEqual(ask("/api/state"), 403)
+        self.assertEqual(ask("/api/podcast?feed=http://192.168.1.1/"), 403)
+        self.assertEqual(ask("/api/logout", "POST"), 403)
+        self.assertEqual(ask("/api/state", X_Yoto="1", Host="evil.example"), 403)
+        self.assertEqual(ask("/audio?src=/etc/hosts"), 404)
+        web.shutdown()
 
     def test_number_icons_are_distinct_16px(self):
         made = {icons.number(n) for n in (*range(1, 100), 100)}

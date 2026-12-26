@@ -1,25 +1,71 @@
+import http.client
+import ipaddress
 import json
 import re
+import urllib.error
 import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from html import unescape
 from pathlib import Path
 
 from . import audio
-from .api import YotoError, http
+from .api import YotoError
 
 LANGUAGES = {"english": "eng", "spanish": "spa", "portuguese": "por", "russian": "rus",
              "italian": "ita", "french": "fre OR fra", "german": "ger OR deu"}
 AGENT = {"User-Agent": "yoto-tool/0.1"}
 
 
+def _public(sock):
+    # Checked on the live connection, so redirects and changing DNS answers can't get past it.
+    if not ipaddress.ip_address(sock.getpeername()[0].split("%")[0]).is_global:
+        sock.close()
+        raise YotoError("That address is on a private network.")
+
+
+class _HTTP(http.client.HTTPConnection):
+    def connect(self):
+        super().connect()
+        _public(self.sock)
+
+
+class _HTTPS(http.client.HTTPSConnection):
+    def connect(self):
+        super().connect()
+        _public(self.sock)
+
+
+class _HTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_HTTP, req)
+
+
+class _HTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_HTTPS, req)
+
+
+_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _HTTPHandler, _HTTPSHandler)
+
+
+def open_public(url, timeout=30):
+    """Open a web address that came from a feed, a search or the page. Never this Mac or the home network."""
+    if not url.startswith(("https://", "http://")):
+        raise YotoError("That isn't a web address.")
+    host = urllib.parse.urlsplit(url).hostname
+    try:
+        return _opener.open(urllib.request.Request(url, headers=AGENT), timeout=timeout)
+    except urllib.error.HTTPError as e:
+        raise YotoError(f"{host} answered with HTTP {e.code}.")
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        raise YotoError(f"Couldn't reach {host}: {getattr(e, 'reason', e)}")
+
+
 def fetch(url, params=None):
-    status, body = http("GET", url + ("?" + urllib.parse.urlencode(params, doseq=True) if params else ""),
-                        headers=AGENT, timeout=30)
-    if status != 200:
-        raise YotoError(f"{urllib.parse.urlsplit(url).hostname} answered with HTTP {status}.")
-    return body
+    with open_public(url + ("?" + urllib.parse.urlencode(params, doseq=True) if params else "")) as r:
+        return r.read()
 
 
 def seconds(value):
@@ -184,9 +230,10 @@ def podcast(feed, limit=30):
     if not tracks:
         raise YotoError("This podcast has no episodes to play.")
     art = channel.find(it + "image")
+    art = (art.get("href") if art is not None else channel.findtext("image/url")) or ""
     return {"kind": "podcast", "title": plain(channel.findtext("title")), "author": plain(channel.findtext(it + "author")),
             "description": plain(channel.findtext("description"))[:600], "trim": False, "feed": feed,
-            "cover": art.get("href") if art is not None else channel.findtext("image/url"), "tracks": tracks}
+            "cover": art if art.startswith(("https://", "http://")) else None, "tracks": tracks}
 
 
 def search_radio(query):

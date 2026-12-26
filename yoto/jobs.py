@@ -3,7 +3,6 @@ import shutil
 import threading
 import time
 import urllib.parse
-import urllib.request
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -142,8 +141,7 @@ class Job:
         if dest.exists():
             return dest
         part = dest.with_suffix(".part")
-        request = urllib.request.Request(url, headers=sources.AGENT)
-        with urllib.request.urlopen(request, timeout=60) as r, open(part, "wb") as f:
+        with sources.open_public(url, timeout=60) as r, open(part, "wb") as f:
             expected = int(r.headers.get("Content-Length") or 0)
             while chunk := r.read(1 << 18):
                 self.check()
@@ -166,10 +164,8 @@ class Job:
         try:
             if source.startswith("embedded:"):
                 data = audio.cover(source[9:])
-            elif source.startswith("http"):
-                data = sources.fetch(source)
             else:
-                data = Path(source).read_bytes()
+                data = sources.fetch(source)
             image = Image.open(io.BytesIO(data)).convert("RGB")
             image.thumbnail((1200, 1200))
             out = io.BytesIO()
