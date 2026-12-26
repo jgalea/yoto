@@ -19,7 +19,7 @@ from fake_yoto import Fake  # noqa: E402
 
 FAKE = Fake()
 os.environ |= {"YOTO_API": FAKE.url, "YOTO_LOGIN": FAKE.url, "YOTO_BROKER": ""}
-from yoto import api, audio, icons, jobs, server, sources, store  # noqa: E402
+from yoto import api, audio, icons, jobs, server, sources, store, youtube  # noqa: E402
 
 
 def sign_in():
@@ -229,6 +229,38 @@ class Tests(unittest.TestCase):
             api.set_shortcut("dev1", "noon", "once", "daily")
         with self.assertRaises(api.YotoError):
             api.set_shortcut("dev1", "day", "once", "zzzzz")
+
+    def test_youtube_takes_only_reusable_videos(self):
+        tools = Path(TMP.name) / "bin"
+        tools.mkdir(exist_ok=True)
+        about = {"title": "A story", "channel": "Reader", "channel_id": "UCreader", "duration": 3, "license": None}
+        fake = tools / "yt-dlp"
+        fake.write_text(f"""#!{sys.executable}
+import shutil, sys
+if "-J" in sys.argv: print(open({str(tools / 'about.json')!r}).read())
+else: shutil.copy({str(tools / 'a.m4a')!r}, sys.argv[sys.argv.index("-o") + 1].replace("%(id)s.%(ext)s", "abcdefghijk.m4a"))
+""")
+        fake.chmod(0o755)
+        tone(tools / "a.m4a", 3)
+        folder = server.UPLOADS / "youtubetest1"
+        link = "https://youtu.be/abcdefghijk?si=x"
+        with mock.patch.dict(os.environ, {"PATH": f"{tools}:{os.environ['PATH']}"}):
+            def ask(**more):
+                (tools / "about.json").write_text(json.dumps(about | more))
+                return youtube.plan(link, folder)
+            with self.assertRaisesRegex(api.YotoError, "isn't marked for reuse"):
+                ask()
+            self.assertFalse(folder.exists())
+            made = ask(license="Creative Commons Attribution license (reuse allowed)")
+            self.assertEqual((made["title"], made["author"], len(made["tracks"])), ("A story", "Reader", 1))
+            server.check_plan(made)
+            self.assertEqual(youtube.add_channel("https://www.youtube.com/@reader"), "Reader")
+            self.assertEqual(ask()["title"], "A story")
+            with self.assertRaisesRegex(api.YotoError, "isn't marked for reuse"):
+                ask(channel_id="UCother")
+        for bad in ("https://example.com/watch?v=abcdefghijk", "https://youtube.com.evil.example/watch?v=abcdefghijk", "--exec=x", "https://www.youtube.com/watch?v=short"):
+            self.assertIsNone(youtube.video_id(bad))
+        self.assertEqual(youtube.video_id("https://www.youtube.com/watch?list=a&v=abcdefghijk&t=3"), "abcdefghijk")
 
     def test_downloads_only_from_the_archive(self):
         job = jobs.Job({"title": "x", "tracks": [{"title": "t", "src": "http://169.254.169.254/x.mp3"}]})

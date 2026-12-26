@@ -6,7 +6,7 @@ import sys
 import time
 import urllib.request
 
-from . import api, audio, audiobooks, jobs, live, sources, store
+from . import api, audio, audiobooks, jobs, live, sources, store, youtube
 
 PORT = int(os.environ.get("YOTO_PORT", "8790"))
 
@@ -70,6 +70,7 @@ def main(argv=None):
     add("serve", "run the app without opening it")
     add("setup", "save the client ID from dashboard.yoto.dev").add_argument("client_id")
     add("login", "sign in to Yoto")
+    add("my-channel", "allow videos from your own YouTube channel").add_argument("url")
     add("logout", "forget the sign-in")
     c = add("search", "find free audiobooks, podcasts or radio")
     c.add_argument("query", nargs="*")
@@ -77,7 +78,7 @@ def main(argv=None):
     c.add_argument("--language", choices=[*sources.LANGUAGES, "any"], default="english")
     c = add("download", "queue a numbered audiobook in Transmission")
     c.add_argument("number", type=int)
-    c = add("add", "make a playlist from a LibriVox book, podcast feed, audio files or a folder")
+    c = add("add", "make a playlist from a LibriVox book, podcast feed, YouTube link, audio files or a folder")
     c.add_argument("source", nargs="+")
     c.add_argument("--title")
     c.add_argument("--tracks", help="only these tracks, for example 1,3-5")
@@ -153,6 +154,8 @@ def run(a):
         result = audiobooks.books("audio-get", str(a.number))
         source = "audio:" + result["hash"]
         show({"source": source, **result}, a.json, [result["label"], f"Preview when complete: yoto add {source} --dry-run"])
+    elif a.cmd == "my-channel":
+        print(f"Videos on {youtube.add_channel(a.url)} can be added now.")
     elif a.cmd == "search":
         q = " ".join(a.query)
         if a.kind != "books" and not q:
@@ -175,6 +178,8 @@ def run(a):
             plan = sources.files(a.source)
         elif len(a.source) > 1:
             raise api.YotoError(f"Can't find {a.source[local.index(False)]}.")
+        elif youtube.video_id(s):
+            plan = youtube.plan(s, store.CACHE / "uploads" / ("youtube" + youtube.video_id(s).encode().hex()))
         elif s.startswith("audio:"):
             plan = audiobooks.plan(s[6:])
         elif s.startswith("http") and "archive.org/" not in s:

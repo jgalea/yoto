@@ -7,7 +7,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import api, audio, icons, jobs, live, sources, store
+from . import api, audio, icons, jobs, live, sources, store, youtube
 
 PAGE = Path(__file__).parent / "web" / "index.html"
 UPLOADS = store.CACHE / "uploads"
@@ -105,6 +105,8 @@ def post(path, body):
         if body.get("folder") and plan["title"] == body["session"]:
             plan["title"] = body["folder"]
         return plan
+    if path == "/api/youtube":
+        return youtube.plan(body["url"], upload_folder(body["session"]))
     if path == "/api/send":
         api.access_token()
         job = jobs.Job(check_plan(body))

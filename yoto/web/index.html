@@ -329,7 +329,7 @@ const PAGES = {
     try { await load() } catch (e) { results.replaceChildren(problem(e)) }
   },
 
-  async files(q, show) {
+  async files(q, show, current) {
     const input = (dir) => h('input', { type: 'file', multiple: true, hidden: true, ...(dir ? { webkitdirectory: '' } : { accept: 'audio/*,.m4b,.m4a,.mp3,.aac,.flac,.wav,.ogg,.opus,.aax' }), onchange: e => take([...e.target.files]) })
     const one = input(false), folder = input(true)
     const status = h('p.muted', { role: 'status' })
@@ -354,7 +354,20 @@ const PAGES = {
       ondrop: async e => { e.preventDefault(); zone.classList.remove('over'); take(await dropped(e.dataTransfer)) },
     }, h('h2', {}, 'Drop an audiobook, songs or a folder here'), h('p.muted', {}, 'One long file is split into its chapters. Several files become one track each.'),
       h('div.buttons', {}, h('button.button.main', { onclick: () => one.click() }, 'Choose files'), h('button.button', { onclick: () => folder.click() }, 'Choose a folder')), one, folder, status)
-    show(h('h1', {}, 'My files'), zone)
+    const link = h('input', { name: 'link', autocomplete: 'off', placeholder: 'https://www.youtube.com/watch?v=' }), get = h('button.button', {}, 'Get audio')
+    const said = h('p.muted', { role: 'status' })
+    const video = h('form.search', { onsubmit: async e => {
+      e.preventDefault()
+      if (!link.value.trim() || get.disabled) return
+      const session = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+      get.disabled = true; said.textContent = 'Getting the audio from YouTube'
+      try {
+        drafts.set(session, await api('youtube', { session, url: link.value }))
+        if (current()) go({ view: 'plan', draft: session })
+      } catch (x) { said.textContent = x.message }
+      get.disabled = false
+    } }, h('label.field.grow', {}, h('span', {}, 'YouTube link, Creative Commons or your own channel'), link), get)
+    show(h('h1', {}, 'My files'), zone, video, said)
   },
 
   async plan(q, show, current) {

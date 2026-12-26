@@ -4,6 +4,7 @@ Put audiobooks, podcasts and radio on Yoto Make Your Own cards, and manage the p
 
 - Free LibriVox audiobooks, with the spoken announcements at the start and end of each chapter cut off
 - Your own files: an M4B splits at its chapter markers, a long MP3 at its pauses, a folder becomes one playlist
+- YouTube videos marked Creative Commons, or on your own channel (`yoto my-channel <address>`); needs `yt-dlp`
 - Podcasts and radio stations as streaming playlists, with a refresh for new episodes
 - Icons matched from Yoto's own set by track title, or a pixel number
 - Rename, reorder and delete playlists; set volume limits, night mode, sleep timer and what the right-hand button plays
