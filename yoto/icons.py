@@ -1,10 +1,12 @@
+import base64
 import hashlib
 import io
 import json
+import math
 import re
 import threading
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageSequence
 
 from . import api, store
 
@@ -21,11 +23,12 @@ STOP = set("the a an and of in to on at by for with from is are was his her thei
            "version last end introduction preface".split())
 
 
-def number(n):
-    """A 16x16 tile with the track number, drawn pixel by pixel so it stays sharp on the player."""
-    image = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    text, colour = str(n), COLOURS[(n - 1) % len(COLOURS)]
+MOTIONS = ("scroll", "orbit", "twinkle", "pulse")
+RIM = [(x, 0) for x in range(16)] + [(15, y) for y in range(1, 16)] + [(x, 15) for x in range(14, -1, -1)] + [(0, y) for y in range(14, 0, -1)]
+
+
+def _digits(draw, n, colour, dx=0, dy=0):
+    text = str(n)
     scale = 2 if len(text) < 3 else 1
     width = len(text) * 3 * scale + (len(text) - 1) * scale
     x0, y0 = (16 - width) // 2, (16 - 5 * scale) // 2
@@ -33,12 +36,93 @@ def number(n):
         for y, row in enumerate(GLYPHS[char]):
             for x, on in enumerate(row):
                 if on == "1":
-                    left = x0 + (i * 4 + x) * scale
-                    draw.rectangle([left, y0 + y * scale, left + scale - 1, y0 + (y + 1) * scale - 1], fill=colour)
+                    left, top = x0 + (i * 4 + x) * scale + dx, y0 + y * scale + dy
+                    draw.rectangle([left, top, left + scale - 1, top + scale - 1], fill=colour)
+
+
+def number(n):
+    """A 16x16 tile with the track number, drawn pixel by pixel so it stays sharp on the player."""
+    image = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    draw, colour = ImageDraw.Draw(image), COLOURS[(n - 1) % len(COLOURS)]
+    _digits(draw, n, colour)
     draw.line([(2, 15), (13, 15)], fill=colour)
     out = io.BytesIO()
     image.save(out, "PNG")
     return out.getvalue()
+
+
+def moving(n, motion):
+    """The track number over a moving background, as a 16x16 GIF."""
+    if motion not in MOTIONS:
+        raise api.YotoError("That isn't one of the moving icons.")
+    rgb = tuple(int(COLOURS[(n - 1) % len(COLOURS)][i:i + 2], 16) for i in (1, 3, 5))
+    shade = lambda f: tuple(int(c * f) for c in rgb)
+    frames = []
+    for f in range(12):
+        image = Image.new("RGB", (16, 16), shade(0.18))
+        draw = ImageDraw.Draw(image)
+        if motion == "scroll":
+            for x in range(16):
+                for y in range(16):
+                    if (x + y + f) % 6 < 3:
+                        image.putpixel((x, y), shade(0.38))
+        elif motion == "orbit":
+            for dot in range(4):
+                for tail, light in enumerate((1, 0.6, 0.35)):
+                    image.putpixel(RIM[(dot * 15 + f * 15 // 12 - tail) % 60], shade(light))
+        elif motion == "twinkle":
+            for i, spot in enumerate(((1, 1), (14, 2), (2, 14), (13, 13), (7, 0), (8, 15))):
+                image.putpixel(spot, shade(1 if (f // 2 + i) % 3 == 0 else 0.3))
+        else:
+            draw.rectangle([0, 0, 15, 15], fill=shade(0.28 + 0.16 * math.sin(f * math.tau / 12)))
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            _digits(draw, n, (0, 0, 0), dx, dy)
+        _digits(draw, n, (255, 255, 255))
+        frames.append(image)
+    return _gif(frames, [120] * len(frames), 0)
+
+
+def _gif(frames, times, loop):
+    out = io.BytesIO()
+    more = {} if loop is None else {"loop": loop}
+    frames[0].save(out, "GIF", save_all=True, append_images=frames[1:], duration=times, disposal=2, **more)
+    return out.getvalue()
+
+
+def own(data):
+    """Any picture as a 16x16 icon. A GIF keeps its frames and timing."""
+    if len(data) > 20_000_000:
+        raise api.YotoError("That picture is too big. Use one under 20 MB.")
+    try:
+        image = Image.open(io.BytesIO(data))
+        if image.width * image.height > 40_000_000:
+            raise api.YotoError("That picture is too big.")
+        count = getattr(image, "n_frames", 1)
+        if count > 300:
+            raise api.YotoError("That GIF has too many frames. Use one with 300 or fewer.")
+        if count > 1 and image.format == "GIF" and image.size == (16, 16):
+            return data
+        frames, times, loop = [], [], image.info.get("loop")
+        for frame in ImageSequence.Iterator(image):
+            times.append(frame.info.get("duration") or 100)
+            frame = frame.convert("RGBA")
+            size = max(frame.size)
+            square = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+            square.paste(frame, ((size - frame.width) // 2, (size - frame.height) // 2))
+            frames.append(square.resize((16, 16), Image.Resampling.NEAREST if size % 16 == 0 and size <= 128 else Image.Resampling.LANCZOS))
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+        raise api.YotoError("That isn't a picture this can read. PNG, JPEG, GIF and WebP work.") from None
+    if len(frames) > 1:
+        return _gif(frames, times, loop)
+    out = io.BytesIO()
+    frames[0].save(out, "PNG")
+    return out.getvalue()
+
+
+def ready(data, name):
+    """Send an icon to Yoto, and give the page its id and a picture to show."""
+    kind = "gif" if data[:4] == b"GIF8" else "png"
+    return {"mediaId": upload(data, name), "url": f"data:image/{kind};base64,{base64.b64encode(data).decode()}"}
 
 
 _lock = threading.Lock()

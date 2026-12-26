@@ -3,10 +3,11 @@
 Put audiobooks, podcasts and radio on Yoto Make Your Own cards, and manage the player, from the Mac.
 
 - Free LibriVox audiobooks, with the spoken announcements at the start and end of each chapter cut off
-- Your own files: an M4B splits at its chapter markers, a long MP3 at its pauses, a folder becomes one playlist
+- Your own files: an M4B splits at its chapter markers, a long MP3 at its pauses, a folder becomes one playlist. Or choose: one track, parts of a set length, silences of a set length, or a JSON file of chapter times
+- Save the chapters to a folder instead of sending them, one book or a whole shelf
 - YouTube videos marked Creative Commons, or on your own channel (`yoto my-channel <address>`); needs `yt-dlp`
-- Podcasts and radio stations as streaming playlists, with a refresh for new episodes
-- Icons matched from Yoto's own set by track title, or a pixel number
+- Podcasts and radio stations as streaming playlists, found by name or pasted as an address, with a refresh that keeps as many episodes as you want
+- Icons matched from Yoto's own set by track title, still or moving pixel numbers, or your own pictures and GIFs
 - Rename, reorder and delete playlists; set volume limits, night mode, sleep timer and what the right-hand button plays
 
 ## Install
@@ -32,11 +33,16 @@ yoto search peter rabbit
 yoto add <id from search> --tracks 1-3
 yoto add ~/Audiobooks/book.m4b
 yoto add https://example.com/feed.xml --episodes 10
+yoto add ~/Audiobooks/long.mp3 --by gaps:3 --cover cover.jpg --icons ~/icons
+yoto add https://example.com/live.pls --radio
+yoto split ~/Audiobooks --each --to ~/Split --bitrate 64
 yoto library
 yoto player --max-volume 10 --night-volume 6
 yoto play "Peter Rabbit"
 yoto shortcuts day once "Peter Rabbit"    # right-hand button, no card in
 ```
+
+`--by` takes `whole`, `minutes:10`, `gaps:3` (seconds of silence) or a JSON file like `[{"title": "Chapter 1", "start": "0:05:42", "end": "0:38:17"}]`.
 
 `--json` before the command gives machine-readable output, and `yoto add --dry-run` shows what would be sent.
 

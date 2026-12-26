@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Put audiobooks, podcasts and radio on Yoto cards, and manage the player"
 requires-python = ">=3.12"
 dependencies = [
+    "certifi>=2026.11.20",
     "paho-mqtt>=2.2.0",
     "pillow>=11",
 ]

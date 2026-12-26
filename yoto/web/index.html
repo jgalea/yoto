@@ -70,7 +70,7 @@ main { padding-block: 2rem 7rem; display: grid; gap: 1.5rem; }
 
 .field { display: grid; gap: 0.3rem; }
 .field > span { font-size: 0.9rem; color: var(--muted); }
-input:not([type]), input[type=search], input[type=time], select { inline-size: 100%; min-block-size: 2.75rem; padding: 0.4rem 0.75rem; border: 1px solid var(--field); border-radius: 0.6rem; background: var(--raised); }
+input:not([type]), input[type=search], input[type=time], input[type=number], select { inline-size: 100%; min-block-size: 2.75rem; padding: 0.4rem 0.75rem; border: 1px solid var(--field); border-radius: 0.6rem; background: var(--raised); }
 input[type=checkbox] { inline-size: 1.2rem; block-size: 1.2rem; margin: 0; flex: none; accent-color: var(--accent); }
 input[type=range] { inline-size: 100%; min-block-size: 2.75rem; margin: 0; accent-color: var(--accent); }
 .check { display: flex; align-items: center; gap: 0.6rem; min-block-size: 2.75rem; cursor: pointer; }
@@ -214,7 +214,7 @@ addEventListener('beforeunload', e => { if (dirty) e.preventDefault() })
 
 async function render() {
   const q = query(), view = q.view || 'find', mine = ++visit
-  const tab = { plan: q.draft && q.draft !== 'radio' ? 'files' : 'find', playlist: 'library' }[view] || view
+  const tab = { plan: q.draft && !q.draft.startsWith('audio-') && q.draft !== 'radio' ? 'files' : 'find', playlist: 'library' }[view] || view
   $('nav').replaceChildren(...NAV.map(([id, text]) => h('a', { ...link({ view: id }), 'aria-current': id === tab ? 'page' : null }, text)))
   const slow = setTimeout(() => { if (mine === visit) main.replaceChildren(h('p.muted', { role: 'status' }, 'Loading')) }, 250)
   const show = (...kids) => { clearTimeout(slow); if (mine === visit) main.replaceChildren(...kids.flat().filter(Boolean)) }
@@ -287,12 +287,21 @@ const drafts = {
   drop: k => sessionStorage.removeItem('draft:' + k),
 }
 
+const isAddress = text => /^https?:\/\/\S+$/.test(text || '')
+const bytes = file => new Promise((a, b) => { const r = new FileReader(); r.onload = () => a(r.result.split(',')[1]); r.onerror = b; r.readAsDataURL(file) })
+const ownIcon = async file => api('icon', { data: await bytes(file) })
+const chooser = (props, then) => { const i = h('input', { type: 'file', hidden: true, ...props, onchange: () => { const f = [...i.files]; i.value = ''; if (f.length) then(f) } }); return i }
+const PICTURES = 'image/png,image/jpeg,image/gif,image/webp'
+const MOVES = { scroll: 'Scroll', orbit: 'Orbit', twinkle: 'Twinkle', pulse: 'Pulse', mix: 'A mix' }
+const SPLITS = { '': 'As it came', whole: 'One track', 'minutes:5': 'About 5 minutes each', 'minutes:10': 'About 10 minutes each', 'minutes:20': 'About 20 minutes each', 'gaps:5': 'At silences over 5 seconds', 'gaps:3': 'At silences over 3 seconds', 'gaps:2': 'At silences over 2 seconds', times: 'From a chapter times file' }
+
 const LANGS = { english: 'English', spanish: 'Spanish', portuguese: 'Portuguese', russian: 'Russian', italian: 'Italian', french: 'French', german: 'German', any: 'Any language' }
 const KINDS = {
   books: ['Books', 'Free audiobooks', 'Title or author', 'Popular with children'],
-  podcasts: ['Podcasts', 'Podcasts', 'Show name', 'Stories for kids'],
-  radio: ['Radio', 'Radio stations', 'Station name', 'Kids stations'],
+  podcasts: ['Podcasts', 'Podcasts', 'Show name or feed address', 'Stories for kids'],
+  radio: ['Radio', 'Radio stations', 'Station name or address', 'Kids stations'],
 }
+
 const PAGES = {
   async find(q, show, current) {
     const kind = q.kind || 'books', language = q.language || localStorage.language || 'english'
@@ -302,7 +311,7 @@ const PAGES = {
     const results = h('div', { 'aria-live': 'polite' }, h('p.muted', {}, 'Searching'))
     show(
       h('div.row-head', {}, h('h1', {}, title), h('div.tabs', { role: 'group', 'aria-label': 'What to find' }, Object.entries(KINDS).map(([k, v]) => h('button', { 'aria-pressed': String(k === kind), onclick: () => go({ view: 'find', kind: k }) }, v[0])))),
-      h('form.search', { onsubmit: e => { e.preventDefault(); go({ view: 'find', kind, language, q: box.value.trim() }) } },
+      h('form.search', { onsubmit: e => { e.preventDefault(); const text = box.value.trim(); go(kind === 'podcasts' && isAddress(text) ? { view: 'plan', feed: text } : { view: 'find', kind, language, q: text }) } },
         h('label.field.grow', {}, h('span', {}, label), box),
         kind === 'books' && h('label.field', {}, h('span', {}, 'Language'), h('select', { onchange: e => { localStorage.language = e.target.value; set({ language: e.target.value }) } }, Object.entries(LANGS).map(([k, v]) => h('option', { value: k, selected: k === language }, v)))),
         h('button.button.main', {}, 'Search')),
@@ -311,7 +320,7 @@ const PAGES = {
     const list = h('ul.cards')
     const foot = h('div.buttons')
     const load = async () => {
-      const r = await api('search?' + new URLSearchParams({ kind, q: q.q || '', language, page }))
+      const r = kind === 'radio' && isAddress(q.q) ? { total: 1, items: [await api('station?' + new URLSearchParams({ url: q.q }))] } : await api('search?' + new URLSearchParams({ kind, q: q.q || '', language, page }))
       if (!current()) return
       seen += r.items.length
       list.append(...r.items.map(i => h('li.card', {}, art(i.cover), h('div.body', {},
@@ -392,6 +401,7 @@ const PAGES = {
       let n = 0
       list.replaceChildren(...plan.tracks.map((t, i) => {
         if (!t.off) n++
+        if (!t.off && t.moving && plan.moving?.[n - 1]) { t.icon = plan.moving[n - 1].mediaId; t.iconUrl = plan.moving[n - 1].url }
         const move = d => { plan.tracks.splice(i + d, 0, plan.tracks.splice(i, 1)[0]); draw([i + d, d]) }
         const pix = h('button.pix', { type: 'button', 'aria-label': `Change icon for ${t.title}`, disabled: !!t.off, onclick: () => pickIcon(t, draw) }, t.off ? '' : t.iconUrl ? pixel(t.iconUrl, String(n)) : String(n))
         return h('li.track', { class: 'track' + (t.off ? ' off' : '') },
@@ -409,25 +419,64 @@ const PAGES = {
       send.disabled = true
       try {
         if (!state.signed_in) await signIn()
-        const job = await api('send', { ...plan, tracks: chosen().map(({ off, iconUrl, date, explicit, ...t }) => t) })
+        const job = await api('send', ready())
         state.jobs.unshift(job); drawJobs(); poll()
         drafts.drop(key)
         go({ view: 'library' })
       } catch (e) { if (e.message !== 'Not signed in.') toast(e.message) }
       send.disabled = false
     }
+    const ready = () => { const { moving, first, how, ...rest } = plan; return { ...rest, tracks: chosen().map(({ off, iconUrl, date, explicit, moving, ...t }) => t) } }
+    const single = plan.kind === 'files' && new Set(plan.tracks.map(t => t.src)).size === 1
+    const split = h('select', { onchange: () => { if (split.value === 'times') { split.value = plan.how || ''; timesFile.click() } else resplit(split.value) } }, Object.entries(SPLITS).map(([k, v]) => h('option', { value: k, selected: k === (plan.how || '') }, v)))
+    const resplit = async (how, times) => {
+      split.disabled = true
+      try {
+        plan.first ||= plan.tracks
+        const tracks = how ? (await api('split', { src: plan.tracks[0].src, how, times })).tracks : plan.first
+        plan.tracks = tracks; plan.how = how; plan.suggested = true
+        if (current()) draw()
+      } catch (e) { toast(e.message) }
+      split.value = plan.how || ''; split.disabled = false
+    }
+    const timesFile = chooser({ accept: '.json,application/json', 'aria-label': 'Chapter times file' }, async ([f]) => {
+      let times
+      try { times = JSON.parse(await f.text()) } catch { toast(`${f.name} isn't a JSON file.`); return }
+      resplit('times', times)
+    })
+    const cover = h('div', {}, art(plan.thumb || coverUrl(plan.cover)))
+    const coverFile = chooser({ accept: PICTURES, 'aria-label': 'Cover picture' }, async ([f]) => {
+      try {
+        const session = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+        const r = await fetch('/upload?' + new URLSearchParams({ session, name: f.name }), { method: 'POST', headers: { 'X-Yoto': '1' }, body: f }), got = await r.json()
+        if (!r.ok) throw new Error(got.error)
+        if (!(await fetch(coverUrl('embedded:' + got.path))).ok) throw new Error(`${f.name} isn't a picture this can read.`)
+        plan.cover = 'embedded:' + got.path; delete plan.thumb; save()
+        cover.replaceChildren(art(coverUrl(plan.cover)))
+      } catch (e) { toast(e.message) }
+    })
+    const saveFiles = () => {
+      const rate = h('select', {}, h('option', { value: '' }, 'As it is'), [192, 128, 96, 64, 48, 32].map(r => h('option', { value: r }, `${r} kbps, mono`)))
+      ask(h('h2', {}, 'Save to Downloads'), h('label.field', {}, h('span', {}, 'Quality'), rate), h('div.buttons', {}, h('button.button.main', { value: 'yes' }, 'Save files'), h('button.button', { value: 'no' }, 'Cancel')))
+      dialog.addEventListener('close', async () => {
+        if (dialog.returnValue !== 'yes') return
+        try { state.jobs.unshift(await api('export', { ...ready(), bitrate: +rate.value || null })); drawJobs(); poll() } catch (e) { toast(e.message) }
+      }, { once: true })
+    }
     const flip = on => { plan.tracks.forEach(t => { t.off = !on }); draw() }
     show(h('div.sheet', {},
-      h('div.side', {}, art(plan.thumb || coverUrl(plan.cover)),
+      h('div.side', {}, cover, h('div.buttons', {}, h('button.button', { onclick: () => coverFile.click() }, 'Change cover'), coverFile),
         h('label.field', {}, h('span', {}, 'Playlist name'), h('input', { value: plan.title, maxlength: '130', onchange: e => { plan.title = e.target.value.trim() || plan.title; e.target.value = plan.title; save() } })),
         h('label.field', {}, h('span', {}, 'Author'), h('input', { value: plan.author || '', onchange: e => { plan.author = e.target.value; save() } })),
         plan.reader && h('p.muted.small', {}, `Read by ${plan.reader}`),
         plan.trim !== undefined && plan.source && h('label.check', {}, h('input', { type: 'checkbox', checked: plan.trim, onchange: e => { plan.trim = e.target.checked; save() } }), 'Cut the LibriVox announcements'),
+        single && h('label.field', {}, h('span', {}, 'Split into tracks'), split), single && timesFile,
+        plan.kind === 'podcast' && h('label.check', {}, h('input', { type: 'checkbox', checked: !!plan.direct, onchange: e => { plan.direct = e.target.checked; save() } }), 'Skip tracking redirects'),
         plan.kind === 'podcast' && h('p.muted.small', {}, 'Episodes stream, so the player needs Wi-Fi.'),
         plan.kind === 'radio' && h('p.muted.small', {}, 'Stations stream live, so the player needs Wi-Fi.'),
-        send),
+        h('div.buttons', {}, send, !plan.tracks.some(t => t.stream) && h('button.button', { onclick: saveFiles }, 'Save as files'))),
       h('div.wide', {}, h('div.row-head', {}, h('div', {}, h('h1', {}, plan.kind === 'radio' ? 'Stations' : plan.kind === 'podcast' ? 'Episodes' : 'Tracks'), total),
-        h('div.buttons', {}, h('button.button.quiet', { onclick: () => flip(true) }, 'All'), h('button.button.quiet', { onclick: () => flip(false) }, 'None'))), list)))
+        h('div.buttons', {}, h('button.button.quiet', { onclick: () => flip(true) }, 'All'), h('button.button.quiet', { onclick: () => flip(false) }, 'None'), h('button.button.quiet', { onclick: () => { plan.tracks.reverse(); draw() } }, 'Reverse'), h('button.button.quiet', { onclick: () => pickIcons(plan, draw) }, 'Icons'))), list)))
     draw()
     if (state.signed_in && !plan.suggested) {
       const found = await api('suggest?' + new URLSearchParams({ titles: JSON.stringify(plan.tracks.map(t => t.title)) })).catch(() => null)
@@ -456,6 +505,7 @@ const PAGES = {
     let card = await api('playlist?' + new URLSearchParams({ id: q.id })), was
     const list = h('ol.tracks'), save = h('button.button.main', {}, 'Save changes'), undo = h('button.button', {}, 'Undo changes')
     const name = h('input', { maxlength: '140', oninput: e => { card.title = e.target.value; changed() } })
+    const keep = h('input', { type: 'number', min: '1', max: '100', required: true, value: String(card.chapters.length) })
     const total = h('p.muted')
     const changed = () => { dirty = JSON.stringify(card) !== was; save.hidden = undo.hidden = !dirty; total.textContent = `${count(card.chapters.length, 'track')}, ${clock(card.chapters.reduce((s, c) => s + c.duration, 0))}` }
     const draw = focus => {
@@ -485,8 +535,9 @@ const PAGES = {
     }
     show(h('div.sheet', {}, h('div.side', {}, art(card.cover), h('label.field', {}, h('span', {}, 'Playlist name'), name),
       h('div.buttons', {}, save, undo),
+      card.podcast && h('label.field', {}, h('span', {}, 'Episodes to keep'), keep),
       h('div.buttons', {}, h('button.button', { onclick: () => playOn(card.id) }, 'Play on the player'),
-        card.podcast && h('button.button', { onclick: async () => { try { state.jobs.unshift(await api('refresh', { id: card.id })); drawJobs(); poll() } catch (e) { toast(e.message) } } }, 'Get new episodes'),
+        card.podcast && h('button.button', { onclick: async () => { try { if (!keep.reportValidity()) return; state.jobs.unshift(await api('refresh', { id: card.id, keep: +keep.value })); drawJobs(); poll() } catch (e) { toast(e.message) } } }, 'Get new episodes'),
         h('button.button.danger', { onclick: remove }, 'Delete')),
       h('p.note.small', {}, 'To put this on a card, open it in the Yoto phone app, tap Link to a card, and hold the card to your phone.')),
       h('div.wide', {}, h('div', {}, h('h1', {}, 'Tracks'), total), list)))
@@ -587,7 +638,8 @@ function radioBar() {
 async function pickIcon(t, draw) {
   const grid = h('div.icon-grid'), note = h('p.muted.small', { role: 'status' })
   const box = h('input', { type: 'search', placeholder: 'rabbit', oninput: () => { clearTimeout(box.wait); box.wait = setTimeout(find, 200) } })
-  const choose = (icon, url) => { t.icon = icon; t.iconUrl = url; dialog.close(); draw() }
+  const choose = (icon, url) => { t.icon = icon; t.iconUrl = url; t.moving = false; dialog.close(); draw() }
+  const mine = chooser({ accept: PICTURES, 'aria-label': 'Icon picture' }, async ([f]) => { note.textContent = 'Sending it to Yoto'; try { const i = await ownIcon(f); choose(i.mediaId, i.url) } catch (e) { note.textContent = e.signIn ? 'Sign in to add your own icons.' : e.message } })
   const find = async () => {
     try {
       const found = await api('icons?' + new URLSearchParams({ q: box.value }))
@@ -595,8 +647,28 @@ async function pickIcon(t, draw) {
       note.textContent = found.length ? '' : 'No icon with that name.'
     } catch (e) { note.textContent = e.signIn ? "Sign in to choose from Yoto's icons." : e.message }
   }
-  ask(h('h2', {}, `Icon for “${t.title}”`), h('label.field', {}, h('span', {}, "Search Yoto's icons"), box), grid, note, h('div.buttons', {}, h('button.button', { type: 'button', onclick: () => choose(null, null) }, 'Use the track number'), h('button.button', { value: 'no' }, 'Cancel')))
+  ask(h('h2', {}, `Icon for “${t.title}”`), h('label.field', {}, h('span', {}, "Search Yoto's icons"), box), grid, note, mine, h('div.buttons', {}, h('button.button', { type: 'button', onclick: () => mine.click() }, 'My own picture'), h('button.button', { type: 'button', onclick: () => choose(null, null) }, 'Use the track number'), h('button.button', { value: 'no' }, 'Cancel')))
   find()
+}
+function pickIcons(plan, draw) {
+  const note = h('p.muted.small', { role: 'status' }), live = () => plan.tracks.filter(t => !t.off)
+  const motion = h('select', {}, Object.entries(MOVES).map(([k, v]) => h('option', { value: k }, v)))
+  const fail = e => { note.textContent = e.signIn ? 'Sign in to add icons.' : e.message }
+  const busy = async (button, work) => { button.disabled = true; note.textContent = 'Sending the icons to Yoto'; try { await work() } catch (e) { fail(e) } button.disabled = false }
+  const move = h('button.button', { type: 'button', onclick: () => busy(move, async () => {
+    plan.moving = await api('moving', { motion: motion.value, count: plan.tracks.length })
+    plan.tracks.forEach(t => { t.moving = true }); dialog.close(); draw()
+  }) }, 'Use moving numbers')
+  const still = h('button.button', { type: 'button', onclick: () => { plan.tracks.forEach(t => { t.moving = false; t.icon = t.iconUrl = null }); delete plan.moving; dialog.close(); draw() } }, 'Use plain numbers')
+  const files = chooser({ accept: PICTURES, multiple: true, 'aria-label': 'Icon pictures' }, found => busy(pick, async () => {
+    const byNumber = found.map(f => [+(f.name.replace(/\.\w+$/, '').match(/(\d+)\D*$/)?.[1] || 0), f]).filter(([n]) => live()[n - 1])
+    if (!byNumber.length) throw new Error("No picture has a track's number in its name, like 01.png.")
+    for (const [n, f] of byNumber) { const i = await ownIcon(f), t = live()[n - 1]; t.icon = i.mediaId; t.iconUrl = i.url; t.moving = false }
+    dialog.close(); draw(); toast(`${count(byNumber.length, 'icon')} matched${byNumber.length < found.length ? `, ${found.length - byNumber.length} had no track` : ''}.`)
+  }))
+  const pick = h('button.button', { type: 'button', onclick: () => files.click() }, 'Choose pictures')
+  ask(h('h2', {}, 'Icons for every track'), h('label.field', {}, h('span', {}, 'Movement'), motion), h('div.buttons', {}, move, still),
+    h('p.muted', {}, 'Pictures go to tracks by the number in their names, so 01.png is track 1.'), files, note, h('div.buttons', {}, pick, h('button.button', { value: 'no' }, 'Cancel')))
 }
 async function dropped(data) {
   const out = []
@@ -618,8 +690,9 @@ function drawJobs() {
     const act = what => api('job', { id: j.id, do: what }).then(poll, e => toast(e.message))
     const close = h('button.icon-button', { 'aria-label': 'Hide', onclick: () => { hiddenJobs.add(j.id); drawJobs() } }, icon('x'))
     return h('div.job', { style: 'margin-block-start:.6rem' }, h('div.row-head', { style: 'flex-wrap:nowrap' }, h('strong', {}, j.title), j.state === 'working' ? h('button.button.quiet', { onclick: () => act('cancel') }, 'Cancel') : close),
-      j.state === 'working' && [h('progress', { max: j.steps.length, value: done, 'aria-label': 'Progress' }), h('p.muted.small', {}, done === j.steps.length ? 'Making the playlist' : `${done} of ${j.steps.length} done${now ? `, ${now.state} ${now.title}` : ''}`)],
-      j.state === 'done' && [h('p.small', {}, j.cards.length > 1 ? `In your Yoto library as ${j.cards.length} playlists.` : 'In your Yoto library.'), missed ? h('p.muted.small', {}, `No LibriVox announcement found on ${count(missed, 'track')}.`) : null, h('button.button', { onclick: () => { hiddenJobs.add(j.id); drawJobs(); go({ view: 'playlist', id: j.cards[0].id }) } }, 'Open it')],
+      j.state === 'working' && [h('progress', { max: j.steps.length, value: done, 'aria-label': 'Progress' }), h('p.muted.small', {}, done === j.steps.length ? 'Finishing' : `${done} of ${j.steps.length} done${now ? `, ${now.state} ${now.title}` : ''}`)],
+      j.state === 'done' && j.folder && [h('p.small', {}, `Saved in Downloads as ${j.folder.split('/').pop()}.`), h('button.button', { onclick: () => api('reveal', { id: j.id }).catch(e => toast(e.message)) }, 'Show in Finder')],
+      j.state === 'done' && !j.folder && [h('p.small', {}, j.cards.length > 1 ? `In your Yoto library as ${j.cards.length} playlists.` : 'In your Yoto library.'), missed ? h('p.muted.small', {}, `No LibriVox announcement found on ${count(missed, 'track')}.`) : null, h('button.button', { onclick: () => { hiddenJobs.add(j.id); drawJobs(); go({ view: 'playlist', id: j.cards[0].id }) } }, 'Open it')],
       j.state === 'failed' && [h('p.small', { role: 'alert' }, j.error), h('button.button', { onclick: () => act('retry') }, 'Retry what failed')],
       j.state === 'cancelled' && [h('p.small', {}, 'Cancelled. Nothing was added.'), h('button.button', { onclick: () => act('retry') }, 'Start again')])
   }))

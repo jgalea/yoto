@@ -1,4 +1,7 @@
+import argparse
+import base64
 import http.client
+import io
 import json
 import os
 import socket
@@ -11,6 +14,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from PIL import Image, ImageSequence
+
 TMP = tempfile.TemporaryDirectory()
 os.environ |= {"YOTO_CONFIG": TMP.name + "/config", "YOTO_CACHE": TMP.name + "/cache",
                "YOTO_KEYCHAIN": f"yoto-test-{os.getpid()}", "YOTO_CALLBACK_PORT": "18787"}
@@ -19,7 +24,7 @@ from fake_yoto import Fake  # noqa: E402
 
 FAKE = Fake()
 os.environ |= {"YOTO_API": FAKE.url, "YOTO_LOGIN": FAKE.url, "YOTO_BROKER": ""}
-from yoto import api, audio, icons, jobs, server, sources, store, youtube  # noqa: E402
+from yoto import api, audio, cli, icons, jobs, server, sources, store, youtube  # noqa: E402
 
 
 def sign_in():
@@ -261,6 +266,129 @@ else: shutil.copy({str(tools / 'a.m4a')!r}, sys.argv[sys.argv.index("-o") + 1].r
         for bad in ("https://example.com/watch?v=abcdefghijk", "https://youtube.com.evil.example/watch?v=abcdefghijk", "--exec=x", "https://www.youtube.com/watch?v=short"):
             self.assertIsNone(youtube.video_id(bad))
         self.assertEqual(youtube.video_id("https://www.youtube.com/watch?list=a&v=abcdefghijk&t=3"), "abcdefghijk")
+
+    def test_icons_from_pictures_and_moving_numbers(self):
+        def picture(kind, size, frames=1):
+            shots = [Image.new("RGB", size, (40 * i, 90, 200)) for i in range(frames)]
+            out = io.BytesIO()
+            shots[0].save(out, kind, **({"save_all": True, "append_images": shots[1:], "duration": [200, 300, 400][:frames], "loop": 0} if frames > 1 else {}))
+            return out.getvalue()
+        flat = Image.open(io.BytesIO(icons.own(picture("JPEG", (300, 200)))))
+        self.assertEqual((flat.format, flat.size, flat.getpixel((8, 0))[3] < 32, flat.getpixel((8, 8))[3]), ("PNG", (16, 16), True, 255))
+        small = picture("GIF", (16, 16), 3)
+        self.assertEqual(icons.own(small), small)
+        big = Image.open(io.BytesIO(icons.own(picture("GIF", (64, 64), 3))))
+        times = [f.info["duration"] for f in ImageSequence.Iterator(big)]
+        self.assertEqual((big.size, times, big.info["loop"]), ((16, 16), [200, 300, 400], 0))
+        for bad in (b"not a picture", b"GIF89a\x10\x00\x10\x00"):
+            with self.assertRaises(api.YotoError):
+                icons.own(bad)
+        for motion in icons.MOTIONS:
+            moving = Image.open(io.BytesIO(icons.moving(12, motion)))
+            different = {f.convert("RGB").tobytes() for f in ImageSequence.Iterator(moving)}
+            self.assertEqual(moving.size, (16, 16))
+            self.assertGreater(len(different), 2, motion)
+        made = server.post("/api/moving", {"motion": "mix", "count": 5})
+        self.assertEqual(len({m["mediaId"] for m in made}), 5)
+        self.assertTrue(all(m["url"].startswith("data:image/gif") for m in made))
+        self.assertRegex(server.post("/api/icon", {"data": base64.b64encode(picture("PNG", (40, 40))).decode()})["mediaId"], r"^[\w-]{43}$")
+
+    def test_splitting_choices(self):
+        book = tone(self.dir / "gaps.mp3", 30, 3, 30, 1, 40)
+        ends = lambda how, times=None: [round(t["end"]) for t in sources.files([book], how, times)["tracks"]]
+        self.assertEqual(ends("gaps:2"), [32, 104])
+        self.assertEqual(ends("gaps:0.8"), [32, 64, 104])
+        self.assertEqual(ends("whole"), [104])
+        self.assertEqual(len(ends("minutes:1")), 2)
+        times = [{"title": "One", "start": "0:00:00", "end": "0:00:30"}, {"title": "Two", "start_ms": 30000, "end_ms": 60500}, {"title": "Three", "start": "1:10"}]
+        self.assertEqual(ends("times", times), [30, 60, 104])
+        self.assertEqual(sources.files([book], "times", {"chapters": times})["tracks"][2]["start"], 70)
+        for bad in ([], "x", [1], [{"title": "a"}], [{"start": "9:00"}], [{"start": "nan"}], [{"start": 5, "end": 2}], [{"start": -1}]):
+            with self.assertRaises(audio.AudioError, msg=str(bad)):
+                sources.files([book], "times", bad)
+        for bad in ("gaps:0", "gaps:nan", "minutes:900", "other", "gaps"):
+            with self.assertRaises(audio.AudioError, msg=bad):
+                sources.files([book], bad)
+
+    def test_save_as_files(self):
+        out = self.dir / "saved"
+        plan = sources.files([self.song, self.other]) | {"title": "../My: book"}
+        plan["tracks"][0]["title"] = "../../a/b"
+        for want in ("My book", "My book 2"):
+            job = finish(jobs.Job(plan | {"export": {"to": str(out), "bitrate": None}}))
+            self.assertEqual(job.state, "done", job.error)
+            self.assertEqual(job.folder, out / want)
+        names = sorted(f.name for f in job.folder.iterdir())
+        self.assertEqual((len(names), names[-1]), (3, "chapters.json"))
+        self.assertTrue(all(".." not in n and n[:2].isdigit() for n in names[:2]), names)
+        again = json.loads((job.folder / "chapters.json").read_text())
+        self.assertEqual([round(c["end_ms"] / 1000) for c in again], [round(t["end"]) for t in plan["tracks"]])
+        small = finish(jobs.Job(plan | {"export": {"to": str(out), "bitrate": 32}}))
+        self.assertEqual({f.suffix for f in small.folder.glob("0*")}, {".m4a"})
+        self.assertFalse(FAKE.cards)
+        sent = server.post("/api/send", {**self.uploaded(), "export": {"to": "/tmp/elsewhere"}})
+        self.assertIsNone(finish(jobs.JOBS[sent["id"]]).folder)
+
+    def uploaded(self):
+        folder = server.UPLOADS / "exporttest1"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "a.mp3").write_bytes(self.other.read_bytes())
+        return sources.files([folder / "a.mp3"])
+
+    def test_own_cover_and_split_need_an_upload(self):
+        plan = self.uploaded()
+        picture = Path(plan["tracks"][0]["src"]).with_name("c.png")
+        Image.new("RGB", (400, 400), "red").save(picture)
+        job = finish(jobs.Job(server.check_plan(plan | {"cover": f"embedded:{picture}"})))
+        self.assertTrue(job.cover_url)
+        self.assertIsNotNone(server.post("/api/split", {"src": plan["tracks"][0]["src"], "how": "whole"}))
+        with self.assertRaisesRegex(api.YotoError, "Choose the file again"):
+            server.post("/api/split", {"src": str(self.song), "how": "whole"})
+
+    def test_station_addresses(self):
+        def answer(kind, body=b"", url="https://radio.example/live"):
+            r = mock.MagicMock(url=url)
+            r.__enter__.return_value = r
+            r.headers = http.client.HTTPMessage()
+            r.headers["Content-Type"] = kind
+            r.headers["icy-name"] = "Kids FM"
+            r.read.return_value = body
+            return r
+        def ask(*answers):
+            with mock.patch.object(sources, "open_public", side_effect=answers) as opened:
+                return sources.station("https://radio.example/x"), opened.call_args[0][0]
+        found, _ = ask(answer("audio/mpeg"))
+        self.assertEqual((found["title"], found["stream"]), ("Kids FM", "mp3"))
+        found, last = ask(answer("audio/x-scpls", b"[playlist]\nFile1=http://s.example/a\nTitle1=x"), answer("audio/aacp"))
+        self.assertEqual((found["id"], last, found["stream"]), ("http://s.example/a", "http://s.example/a", "aac"))
+        found, last = ask(answer("text/plain", b"#EXTM3U\nhttps://s.example/b\n", "https://radio.example/a.m3u"), answer("audio/mpeg"))
+        self.assertEqual(last, "https://s.example/b")
+        for bad in ([answer("text/html")], [answer("audio/ogg")], [answer("application/vnd.apple.mpegurl", b"#EXTM3U\n#EXT-X-VERSION:3")],
+                    [answer("audio/x-scpls", b"nothing")], [answer("audio/x-scpls", b"File1=http://loop.example/a")] * 3):
+            with self.assertRaises(api.YotoError):
+                ask(*bad)
+
+    def test_split_every_book_in_a_folder(self):
+        shelf, out = self.dir / "shelf", self.dir / "shelf-out"
+        (shelf / "deep").mkdir(parents=True)
+        (shelf / "a.mp3").write_bytes(self.song.read_bytes())
+        (shelf / "deep" / "b.mp3").write_bytes(self.other.read_bytes())
+        (shelf / "broken.mp3").write_bytes(b"nope")
+        with self.assertRaisesRegex(api.YotoError, "1 of 3 books failed(?s:.*)broken.mp3"), mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+            cli.run(argparse.Namespace(cmd="split", source=[str(shelf)], each=True, to=str(out), by=None, bitrate=None, stereo=False, json=True))
+        self.assertEqual(len(list(out.glob("*/chapters.json"))), 2)
+
+    def test_podcast_keep_and_direct(self):
+        feed = {"tracks": [{"title": f"E{i}", "src": "https://track.example/e", "stream": "mp3", "duration": 5, "size": 1} for i in range(3)], "title": "P", "feed": "https://f.example/x", "kind": "podcast"}
+        with mock.patch.object(sources, "open_public") as opened:
+            opened.return_value.__enter__.return_value.url = "https://real.example/e.mp3"
+            job = finish(jobs.Job(feed | {"direct": True}))
+        card = FAKE.cards[job.view()["cards"][0]["id"]]
+        self.assertEqual(card["content"]["chapters"][0]["tracks"][0]["trackUrl"], "https://real.example/e.mp3")
+        for keep, want in ((7, 7), (900, 100), (None, 3)):
+            with mock.patch.object(sources, "podcast", return_value=feed) as asked:
+                jobs.refresh_podcast(card["cardId"], keep)
+            self.assertEqual(asked.call_args[0][1], want)
 
     def test_downloads_only_from_the_archive(self):
         job = jobs.Job({"title": "x", "tracks": [{"title": "t", "src": "http://169.254.169.254/x.mp3"}]})

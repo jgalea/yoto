@@ -2,6 +2,7 @@ import http.client
 import ipaddress
 import json
 import re
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -10,11 +11,15 @@ from email.utils import parsedate_to_datetime
 from html import unescape
 from pathlib import Path
 
+import certifi
+
 from . import audio
 from .api import YotoError
 
 LANGUAGES = {"english": "eng", "spanish": "spa", "portuguese": "por", "russian": "rus",
              "italian": "ita", "french": "fre OR fra", "german": "ger OR deu"}
+_CERTIFICATES = ssl.create_default_context()
+_CERTIFICATES.load_verify_locations(certifi.where())
 AGENT = {"User-Agent": "yoto-tool/0.1"}
 
 
@@ -44,7 +49,7 @@ class _HTTPHandler(urllib.request.HTTPHandler):
 
 class _HTTPSHandler(urllib.request.HTTPSHandler):
     def https_open(self, req):
-        return self.do_open(_HTTPS, req)
+        return self.do_open(_HTTPS, req, context=_CERTIFICATES)
 
 
 # Built by hand because build_opener adds ftp, file and data, which a redirect could reach unchecked.
@@ -164,7 +169,7 @@ def book(identifier):
             "source": f"https://archive.org/details/{identifier}", "tracks": tracks}
 
 
-def files(paths):
+def files(paths, how=None, times=None):
     found = []
     for p in map(lambda x: Path(x).expanduser().resolve(), paths):
         found += [f for f in p.rglob("*") if f.suffix.lower() in audio.AUDIO] if p.is_dir() else [p]
@@ -175,12 +180,16 @@ def files(paths):
     missing = [f.name for f in found if not f.exists()]
     if missing:
         raise YotoError(f"Can't find {missing[0]}.")
+    if how and len(found) > 1:
+        raise YotoError("Choose how to split one file at a time.")
     info = [(f, audio.probe(f)) for f in found]
     tracks = []
     for f, i in info:
         name = (i["title"] if len(info) > 1 else None) or i["title"] or f.stem
         whole = [{"title": clean_title(name) or f.stem, "start": 0, "end": i["duration"]}]
-        if len(info) == 1 and len(i["chapters"]) > 1:
+        if how and len(info) == 1:
+            parts = audio.split(f, how, times)
+        elif len(info) == 1 and len(i["chapters"]) > 1:
             parts = i["chapters"]
         elif len(info) == 1 and i["duration"] > 1200:
             parts = audio.chapters_from_silence(f, i["duration"])
@@ -238,6 +247,33 @@ def podcast(feed, limit=30):
     return {"kind": "podcast", "title": plain(channel.findtext("title")), "author": plain(channel.findtext(it + "author")),
             "description": plain(channel.findtext("description"))[:600], "trim": False, "feed": feed,
             "cover": art if art.startswith(("https://", "http://")) else None, "tracks": tracks}
+
+
+def station(url):
+    """A radio stream from its address, or from the .pls or .m3u file that points to it."""
+    for _ in range(3):
+        try:
+            with open_public(url, timeout=10) as r:
+                kind, name = r.headers.get_content_type(), (r.headers.get("icy-name") or "").encode("latin-1", "replace").decode("utf-8", "replace")
+                path = urllib.parse.urlsplit(r.url).path.lower()
+                listing = path.endswith((".pls", ".m3u", ".m3u8")) or "mpegurl" in kind or "scpls" in kind
+                text = r.read(65536).decode(errors="replace") if listing else ""
+        except http.client.HTTPException:
+            raise YotoError("That address didn't answer like a radio stream.") from None
+        if not listing:
+            break
+        if "#EXT-X-" in text:
+            raise YotoError("That's an HLS stream, which the player can't play. Look for an MP3 or AAC address.")
+        found = re.search(r"(?mi)^(?:file\d+=)?(https?://\S+)", text)
+        if not found:
+            raise YotoError("There's no station address in that file.")
+        url = found[1]
+    if listing or not kind.startswith(("audio/", "application/ogg")):
+        raise YotoError(f"That address gives {kind}, not audio.")
+    if "ogg" in kind or "opus" in kind:
+        raise YotoError("That's an Ogg stream. Yoto needs MP3 or AAC.")
+    host = urllib.parse.urlsplit(url).hostname
+    return {"id": url, "title": plain(name) or host, "author": host, "cover": None, "stream": "aac" if "aac" in kind or "mp4" in kind else "mp3"}
 
 
 def search_radio(query):

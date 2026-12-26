@@ -1,16 +1,21 @@
+import base64
 import json
 import mimetypes
+import os
 import re
 import shutil
+import subprocess
 import time
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import api, audio, icons, jobs, live, sources, store, youtube
+from . import api, audio, audiobooks, icons, jobs, live, sources, store, youtube
 
 PAGE = Path(__file__).parent / "web" / "index.html"
 UPLOADS = store.CACHE / "uploads"
+EXPORTS = Path(os.environ.get("YOTO_EXPORTS", "~/Downloads")).expanduser()
 LOGIN = {}
 
 
@@ -69,6 +74,8 @@ def get(path, q):
         return sources.search_books(text, q.get("language", "english"), int(q.get("page", 1)))
     if path == "/api/book":
         return sources.book(q["id"])
+    if path == "/api/station":
+        return sources.station(q["url"].strip())
     if path == "/api/podcast":
         return sources.podcast(q["feed"], int(q.get("limit", 30)))
     if path == "/api/icons":
@@ -105,11 +112,34 @@ def post(path, body):
         if body.get("folder") and plan["title"] == body["session"]:
             plan["title"] = body["folder"]
         return plan
+    if path == "/api/split":
+        src = inside_uploads(body["src"])
+        if not src:
+            raise api.YotoError("Choose the file again.")
+        return sources.files([src], body["how"], body.get("times"))
+    if path == "/api/icon":
+        return icons.ready(icons.own(base64.b64decode(body["data"])), "own-icon")
+    if path == "/api/moving":
+        kinds = icons.MOTIONS if body["motion"] == "mix" else (body["motion"],)
+        with ThreadPoolExecutor(4) as pool:
+            return list(pool.map(lambda n: icons.ready(icons.moving(n, kinds[n % len(kinds)]), f"number-{n}"), range(1, min(500, int(body["count"])) + 1)))
+    if path == "/api/export":
+        plan = check_plan(body)
+        rate = plan.get("bitrate")
+        if rate not in (None, 32, 48, 64, 96, 128, 192):
+            raise api.YotoError("That quality isn't available.")
+        job = jobs.Job(plan | {"export": {"to": str(EXPORTS), "bitrate": rate}})
+        job.start()
+        return job.view()
+    if path == "/api/reveal":
+        folder = jobs.JOBS[body["id"]].folder
+        subprocess.run(["open", str(folder)])
+        return {}
     if path == "/api/youtube":
         return youtube.plan(body["url"], upload_folder(body["session"]))
     if path == "/api/send":
         api.access_token()
-        job = jobs.Job(check_plan(body))
+        job = jobs.Job(check_plan({k: v for k, v in body.items() if k != "export"}))
         job.start()
         return job.view()
     if path == "/api/job":
@@ -117,7 +147,7 @@ def post(path, body):
         {"retry": job.start, "cancel": job.cancel}[body["do"]]()
         return job.view()
     if path == "/api/refresh":
-        job = jobs.refresh_podcast(body["id"])
+        job = jobs.refresh_podcast(body["id"], body.get("keep"))
         job.start()
         return job.view()
     if path == "/api/playlist":
@@ -222,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise api.YotoError("The file didn't arrive whole. Try again.")
                 f.write(chunk)
                 length -= len(chunk)
-        return {}
+        return {"path": str(folder / Path(q["name"]).name)}
 
     def audio(self, src):
         path = inside_uploads(src)

@@ -274,6 +274,10 @@ def upload_cover(data, mime="image/jpeg"):
 
 
 def upload_icon(png, name):
+    if png[:4] == b"GIF8":
+        # Converting would drop the animation, so a GIF has to arrive at 16x16 already.
+        return call("POST", "/media/displayIcons/user/me/upload", raw=png, content_type="image/gif",
+                    params={"autoConvert": "false", "filename": name})["displayIcon"]["mediaId"]
     boundary = secrets.token_hex(16)
     body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}.png"\r\n'
             "Content-Type: image/png\r\n\r\n").encode() + png + f"\r\n--{boundary}--\r\n".encode()

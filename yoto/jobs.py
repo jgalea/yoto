@@ -1,4 +1,6 @@
 import io
+import json
+import re
 import shutil
 import threading
 import time
@@ -39,6 +41,7 @@ class Job:
         if not plan.get("tracks"):
             raise api.YotoError("Pick at least one track.")
         self.id = uuid.uuid4().hex[:8]
+        self.folder = None
         self.plan = plan
         self.title = (plan.get("title") or "Untitled").strip()[:130]
         self.state = "waiting"
@@ -53,7 +56,8 @@ class Job:
 
     def view(self):
         return {"id": self.id, "title": self.title, "state": self.state, "error": self.error, "steps": self.steps,
-                "cards": [{"id": c["cardId"], "title": c["title"]} for c in self.cards], "kind": self.plan.get("kind")}
+                "cards": [{"id": c["cardId"], "title": c["title"]} for c in self.cards], "kind": self.plan.get("kind"),
+                "folder": str(self.folder) if self.folder else None}
 
     def cancel(self):
         self._stop.set()
@@ -78,7 +82,7 @@ class Job:
             failed = [s for s in self.steps if s["state"] == "failed"]
             if failed:
                 raise api.YotoError(f"{len(failed)} of {len(self.steps)} tracks failed. {failed[0]['error']}")
-            self.create()
+            self.save() if self.plan.get("export") else self.create()
             self.state = "done"
             shutil.rmtree(self.dir, ignore_errors=True)
         except Cancelled:
@@ -95,14 +99,18 @@ class Job:
             return
         step, t = self.steps[n], self.plan["tracks"][n]
         try:
-            self.results[n] = self.stream(n, t) if t.get("stream") else self.upload(n, t, step)
+            self.results[n] = self.stream(n, t) if t.get("stream") and not self.plan.get("export") else self.upload(n, t, step)
             step["state"] = "done"
         except Exception as e:
             step.update(state="waiting" if self._stop.is_set() else "failed", error=str(e))
 
     def stream(self, n, t):
+        src = t["src"]
+        if self.plan.get("direct"):
+            with sources.open_public(src) as r:
+                src = r.url
         return {"title": t["title"], "size": 0, "icon": self.icon(n, t),
-                "track": {"trackUrl": t["src"], "type": "stream", "format": t["stream"],
+                "track": {"trackUrl": src, "type": "stream", "format": t["stream"],
                           "duration": round(t.get("duration") or 0), "fileSize": t.get("size") or 0}}
 
     def upload(self, n, t, step):
@@ -119,6 +127,13 @@ class Job:
             start, end = begin, finish
         pieces = audio.fit_tracks(src, [{"title": t["title"], "start": start, "end": end}])
         made = []
+        if self.plan.get("export"):
+            export = self.plan["export"]
+            rate = export.get("bitrate")
+            for i, piece in enumerate(pieces):
+                path = audio.cut(src, self.dir / f"{n:03}-{i}", piece["start"], piece["end"], bool(rate), rate or 64, export.get("channels", 1))
+                made.append({"title": piece["title"], "start": piece["start"], "end": piece["end"], "path": path})
+            return made
         for i, piece in enumerate(pieces):
             path = audio.cut(src, self.dir / f"{n:03}-{i}", piece["start"], piece["end"], self.small)
             if path.stat().st_size > TRACK_BYTES:
@@ -150,6 +165,35 @@ class Job:
             raise api.YotoError("The download was cut short.")
         part.rename(dest)
         return dest
+
+    def save(self):
+        """Leave the finished tracks in a folder of their own instead of sending them."""
+        safe = lambda text: re.sub(r'[\s\x00-\x1f/:\\?*"<>|]+', " ", text).strip(" .")[:80] or "Untitled"
+        parent, base = Path(self.plan["export"]["to"]).expanduser(), safe(self.title)
+        parent.mkdir(parents=True, exist_ok=True)
+        for n in range(1, 1000):
+            folder = parent / (base if n == 1 else f"{base} {n}")
+            try:
+                folder.mkdir()
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise api.YotoError(f"There are too many folders called {base} already.")
+        flat, listing = [x for r in self.results for x in r], []
+        for i, item in enumerate(flat, 1):
+            name = f"{i:0{max(2, len(str(len(flat))))}} {safe(item['title'])}{item['path'].suffix}"
+            shutil.move(item["path"], folder / name)
+            listing.append({"title": item["title"], "start_ms": round(item["start"] * 1000), "end_ms": round(item["end"] * 1000), "file": name})
+        (folder / "chapters.json").write_text(json.dumps(listing, indent=2, ensure_ascii=False))
+        source = self.plan.get("cover") or ""
+        try:
+            data = audio.cover(source[9:]) if source.startswith("embedded:") else sources.fetch(source) if source else None
+        except api.YotoError:
+            data = None
+        if data:
+            (folder / "cover.jpg").write_bytes(data)
+        self.folder = folder
 
     def icon(self, n, t):
         if t.get("icon"):
@@ -207,11 +251,11 @@ class Job:
             self.cards.append(api.save_playlist(card))
 
 
-def refresh_podcast(card_id):
+def refresh_podcast(card_id, keep=None):
     """Replace a podcast playlist's episodes with the newest ones, keeping its card link."""
     card = api.playlist(card_id)
     feed = (card.get("metadata") or {}).get("feedUrl")
     if not feed:
         raise api.YotoError("This playlist isn't a podcast.")
-    plan = sources.podcast(feed, max(1, len(card["content"]["chapters"])))
+    plan = sources.podcast(feed, max(1, min(100, keep or len(card["content"]["chapters"]))))
     return Job(plan | {"cardId": card_id, "title": card["title"]})

@@ -1,12 +1,14 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 import urllib.request
+from pathlib import Path
 
-from . import api, audio, audiobooks, jobs, live, sources, store, youtube
+from . import api, audio, audiobooks, icons, jobs, live, sources, store, youtube
 
 PORT = int(os.environ.get("YOTO_PORT", "8790"))
 
@@ -53,6 +55,16 @@ def follow(job):
     return job
 
 
+def how(by):
+    """--by as the splitting to use, and the chapter times when it names a file."""
+    if not by or not by.lower().endswith(".json"):
+        return by, None
+    try:
+        return "times", json.loads(Path(by).expanduser().read_text())
+    except (OSError, ValueError):
+        raise api.YotoError(f"{by} isn't a JSON file this can read.") from None
+
+
 def running():
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health", timeout=1) as r:
@@ -85,9 +97,27 @@ def main(argv=None):
     c.add_argument("--episodes", type=int, default=30)
     c.add_argument("--keep-notices", action="store_true", help="leave the LibriVox announcements in")
     c.add_argument("--dry-run", action="store_true", help="show what would be sent")
+    c.add_argument("--cover", help="a picture for the cover")
+    c.add_argument("--icons", help="a folder of pictures, matched to tracks by the number in their names")
+    c.add_argument("--moving", choices=[*icons.MOTIONS, "mix"], help="moving number icons")
+    c.add_argument("--radio", action="store_true", help="the address is a radio stream, .pls or .m3u")
+    c.add_argument("--oldest-first", action="store_true", help="reverse a podcast's order")
+    c.add_argument("--direct", action="store_true", help="skip a podcast's tracking redirects")
+    by_help = "whole, gaps:3 (seconds of silence), minutes:10, or a JSON file of chapter times"
+    c.add_argument("--by", metavar="HOW", help="how to split one long file: " + by_help)
+    c = add("split", "split audiobooks into chapter files in a folder, without sending them")
+    c.add_argument("source", nargs="+", help="files, or a folder with --each")
+    c.add_argument("--each", action="store_true", help="treat every file as its own book")
+    c.add_argument("--to", default=".", help="where to put the folders")
+    c.add_argument("--by", metavar="HOW", help=by_help)
+    c.add_argument("--bitrate", type=int, choices=[32, 48, 64, 96, 128, 192], help="re-encode as mono AAC; left out, the audio is copied as it is")
+    c.add_argument("--stereo", action="store_true", help="keep stereo when re-encoding")
     add("library", "list your playlists")
     for name, text in (("show", "list a playlist's tracks"), ("refresh", "load a podcast's newest episodes")):
-        add(name, text).add_argument("playlist")
+        c = add(name, text)
+        c.add_argument("playlist")
+        if name == "refresh":
+            c.add_argument("--keep", type=int, metavar="1-100", help="how many episodes to keep")
     c = add("rename", "rename a playlist")
     c.add_argument("playlist")
     c.add_argument("title")
@@ -175,19 +205,31 @@ def run(a):
         s = a.source[0]
         local = [os.path.exists(os.path.expanduser(x)) for x in a.source]
         if all(local):
-            plan = sources.files(a.source)
+            plan = sources.files(a.source, *how(a.by))
         elif len(a.source) > 1:
             raise api.YotoError(f"Can't find {a.source[local.index(False)]}.")
         elif youtube.video_id(s):
             plan = youtube.plan(s, store.CACHE / "uploads" / ("youtube" + youtube.video_id(s).encode().hex()))
         elif s.startswith("audio:"):
             plan = audiobooks.plan(s[6:])
+        elif a.radio:
+            found = sources.station(s)
+            plan = {"kind": "radio", "title": found["title"], "author": "", "tracks": [
+                {"title": found["title"], "src": found["id"], "stream": found["stream"], "duration": 0, "size": 0}]}
         elif s.startswith("http") and "archive.org/" not in s:
             plan = sources.podcast(s, a.episodes)
         else:
             plan = sources.book(s)
         if a.title:
             plan["title"] = a.title
+        if a.cover:
+            picture = Path(a.cover).expanduser().resolve()
+            if not audio.cover(picture):
+                raise api.YotoError(f"{a.cover} isn't a picture this can read.")
+            plan |= {"cover": f"embedded:{picture}"}
+        if a.oldest_first:
+            plan["tracks"].reverse()
+        plan["direct"] = a.direct
         if a.keep_notices:
             plan["trim"] = False
         if a.tracks:
@@ -201,9 +243,42 @@ def run(a):
                  [f"  {i:>3} {clock(t['duration']):>8}  {t['title']}" for i, t in enumerate(plan["tracks"], 1)])
             return
         api.access_token()
+        if a.moving:
+            kinds = icons.MOTIONS if a.moving == "mix" else (a.moving,)
+            for n, t in enumerate(plan["tracks"], 1):
+                t["icon"] = icons.upload(icons.moving(n, kinds[n % len(kinds)]), f"number-{n}")
+        if a.icons:
+            pictures = {int(m[1]): f for f in sorted(Path(a.icons).expanduser().iterdir())
+                        if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".webp") and (m := re.search(r"(\d+)\D*$", f.stem))}
+            matched = [(t, pictures[n]) for n, t in enumerate(plan["tracks"], 1) if n in pictures]
+            if not matched:
+                raise api.YotoError("No picture there has a track's number in its name, like 01.png.")
+            for t, f in matched:
+                t["icon"] = icons.upload(icons.own(f.read_bytes()), f"icon-{f.stem}")
         job = follow(jobs.Job(plan))
         show(job.view(), a.json, [f"Added to your Yoto library: {c['title']} ({c['cardId']})" for c in job.cards]
              + ["To put it on a card: Yoto phone app, open the playlist, Link to a card."])
+    elif a.cmd == "split":
+        groups = [a.source]
+        if a.each:
+            found = [Path(s).expanduser() for s in a.source]
+            groups = [[f] for s in found for f in (sorted(x for x in s.rglob("*") if x.suffix.lower() in audio.AUDIO and not x.name.startswith("."))
+                                                   if s.is_dir() else [s])
+                      if not (f.parent / "chapters.json").exists()]
+            if not groups:
+                raise api.YotoError("No audio files there.")
+        done, failed = [], []
+        for group in groups:
+            try:
+                plan = sources.files(group, *how(a.by))
+                done.append(follow(jobs.Job(plan | {"export": {"to": a.to, "bitrate": a.bitrate, "channels": None if a.stereo else 1}})))
+            except (api.YotoError, audio.AudioError) as e:
+                if len(groups) == 1:
+                    raise
+                failed.append(f"{Path(group[0]).name}: {e}")
+        show([j.view() for j in done], a.json, [f"{j.folder} ({len(list(j.folder.glob('[0-9]*')))} tracks)" for j in done])
+        if failed:
+            raise api.YotoError(f"{len(failed)} of {len(groups)} books failed.\n  " + "\n  ".join(failed))
     elif a.cmd == "library":
         cards = api.playlists()
         show(cards, a.json, [f"{c['cardId']}  {c['title']}  {clock(((c.get('metadata') or {}).get('media') or {}).get('duration'))}" for c in cards])
@@ -211,7 +286,7 @@ def run(a):
         card = api.playlist(pick_card(a.playlist)["cardId"])
         show(card, a.json, [card["title"]] + [f"  {i:>3}  {c['title']}" for i, c in enumerate(card["content"]["chapters"], 1)])
     elif a.cmd == "refresh":
-        job = follow(jobs.refresh_podcast(pick_card(a.playlist)["cardId"]))
+        job = follow(jobs.refresh_podcast(pick_card(a.playlist)["cardId"], a.keep))
         print(f"Updated {job.title} with {len(job.steps)} episodes.")
     elif a.cmd == "rename":
         card = pick_card(a.playlist)

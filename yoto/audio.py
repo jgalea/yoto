@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import subprocess
@@ -84,6 +85,64 @@ def chapters_from_silence(path, duration, target=600):
     return [{"title": f"Part {i}", "start": a, "end": b} for i, (a, b) in enumerate(zip(edges, edges[1:]), 1)]
 
 
+def chapters_at_gaps(path, duration, gap):
+    """A new chapter at every silence at least this long, but never one under 20 seconds."""
+    edges = [0.0]
+    for a, b in silences(path, minimum=gap):
+        middle = (a + b) / 2
+        if middle - edges[-1] >= 20 and duration - middle >= 20:
+            edges.append(middle)
+    edges.append(duration)
+    return [{"title": f"Part {i}", "start": a, "end": b} for i, (a, b) in enumerate(zip(edges, edges[1:]), 1)]
+
+
+def moment(value):
+    try:
+        total = 0.0
+        for part in str(value).split(":"):
+            total = total * 60 + float(part)
+    except ValueError:
+        total = math.nan
+    if not math.isfinite(total) or total < 0:
+        raise AudioError(f"“{value}” isn't a time. Use 1:02:03 or seconds.")
+    return total
+
+
+def chapters_from_times(data, duration):
+    """Chapters from a list of {title, start, end}, the layout YotoBookMaker writes. An end can be left out."""
+    if isinstance(data, dict):
+        data = data.get("chapters")
+    if not isinstance(data, list) or not data or not all(isinstance(c, dict) for c in data):
+        raise AudioError("That file should hold a list of chapters, each with a title and a start.")
+    at = lambda c, key: float(c[key + "_ms"]) / 1000 if isinstance(c.get(key + "_ms"), (int, float)) else moment(c[key]) if c.get(key) is not None else None
+    starts = [at(c, "start") for c in data]
+    out = []
+    for i, c in enumerate(data):
+        end = at(c, "end")
+        end = end if end is not None else starts[i + 1] if i + 1 < len(data) else duration
+        title = str(c.get("title") or f"Chapter {i + 1}")
+        if starts[i] is None or end is None or not starts[i] < min(end, duration) or end > duration + 2:
+            raise AudioError(f"“{title}” doesn't fit in this recording. Check its start and end.")
+        out.append({"title": title, "start": starts[i], "end": min(end, duration)})
+    return out
+
+
+def split(path, how, times=None):
+    """Chapters chosen by: whole, times, gaps:<seconds of silence>, or minutes:<about how long>."""
+    info = probe(path)
+    kind, _, value = how.partition(":")
+    if kind == "times":
+        return chapters_from_times(times, info["duration"])
+    if kind == "whole":
+        return [{"title": info["title"] or Path(path).stem, "start": 0, "end": info["duration"]}]
+    amount = moment(value or "nothing")
+    if kind == "gaps" and 0.5 <= amount <= 30:
+        return chapters_at_gaps(path, info["duration"], amount)
+    if kind == "minutes" and 1 <= amount <= 55:
+        return chapters_from_silence(path, info["duration"], amount * 60)
+    raise AudioError("Split by whole, by gaps of 0.5 to 30 seconds, or into parts of 1 to 55 minutes.")
+
+
 def fit_tracks(path, chapters):
     """Yoto caps a track at an hour, so split longer chapters at a pause."""
     out = []
@@ -165,12 +224,12 @@ def spoken_notices(path, duration):
     return begin, end
 
 
-def cut(src, dest_base, start, end, small=False):
+def cut(src, dest_base, start, end, small=False, bitrate=64, channels=1):
     """Copy the audio untouched when Yoto takes the format; otherwise make a small AAC."""
     codec = probe(src)["codec"]
     copy = codec in ("mp3", "aac") and not small
     dest = Path(f"{dest_base}{'.mp3' if copy and codec == 'mp3' else '.m4a'}")
-    encode = ["-c:a", "copy"] if copy else ["-c:a", "aac", "-b:a", "64k", "-ac", "1"]
+    encode = ["-c:a", "copy"] if copy else ["-c:a", "aac", "-b:a", f"{bitrate}k", *(["-ac", channels] if channels else [])]
     r = run("ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", *only(src),
             "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1", *encode, dest)
     if r.returncode or not dest.exists() or abs(probe(dest)["duration"] - (end - start)) > 2:
