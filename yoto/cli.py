@@ -6,7 +6,7 @@ import sys
 import time
 import urllib.request
 
-from . import api, audio, jobs, live, sources, store
+from . import api, audio, audiobooks, jobs, live, sources, store
 
 PORT = int(os.environ.get("YOTO_PORT", "8790"))
 
@@ -73,8 +73,10 @@ def main(argv=None):
     add("logout", "forget the sign-in")
     c = add("search", "find free audiobooks, podcasts or radio")
     c.add_argument("query", nargs="*")
-    c.add_argument("--kind", choices=["books", "podcasts", "radio"], default="books")
+    c.add_argument("--kind", choices=["books", "audio", "podcasts", "radio"], default="books")
     c.add_argument("--language", choices=[*sources.LANGUAGES, "any"], default="english")
+    c = add("download", "queue a numbered audiobook in Transmission")
+    c.add_argument("number", type=int)
     c = add("add", "make a playlist from a LibriVox book, podcast feed, audio files or a folder")
     c.add_argument("source", nargs="+")
     c.add_argument("--title")
@@ -147,10 +149,21 @@ def run(a):
             else:
                 raise api.YotoError(f"The app didn't start. Is something else using port {PORT}?")
         subprocess.run(["open", f"http://127.0.0.1:{PORT}/"])
+    elif a.cmd == "download":
+        result = audiobooks.books("audio-get", str(a.number))
+        source = "audio:" + result["hash"]
+        show({"source": source, **result}, a.json, [result["label"], f"Preview when complete: yoto add {source} --dry-run"])
     elif a.cmd == "search":
         q = " ".join(a.query)
         if a.kind != "books" and not q:
             raise api.YotoError("Say what to search for.")
+        if a.kind == "audio":
+            r = audiobooks.search(q)
+            if not a.json:
+                for error in r["errors"]:
+                    print(error, file=sys.stderr)
+            return show(r, a.json, [f"{i['id']}. {i['title']} ({i['source']}, {i['size'] or 'size unknown'}, {i['seeders']} seeds)"
+                                    for i in r["items"]])
         r = {"books": lambda: sources.search_books(q, a.language), "podcasts": lambda: sources.search_podcasts(q),
              "radio": lambda: sources.search_radio(q)}[a.kind]()
         show(r, a.json, [f"{i['title']}, {i['author']}" + (f", read by {i['reader']}" if i.get("reader") else "")
@@ -162,6 +175,8 @@ def run(a):
             plan = sources.files(a.source)
         elif len(a.source) > 1:
             raise api.YotoError(f"Can't find {a.source[local.index(False)]}.")
+        elif s.startswith("audio:"):
+            plan = audiobooks.plan(s[6:])
         elif s.startswith("http") and "archive.org/" not in s:
             plan = sources.podcast(s, a.episodes)
         else:

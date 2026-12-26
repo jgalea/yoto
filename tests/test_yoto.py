@@ -107,6 +107,27 @@ class Tests(unittest.TestCase):
         with self.assertRaises(api.SignInNeeded):
             api.playlists()
 
+    def test_audiobook_transfer(self):
+        from yoto import audiobooks
+        def entry(path):
+            size = path.stat().st_size
+            return {"name": path.name, "length": size, "bytesCompleted": size}
+        files = [entry(self.song), entry(self.other), {"name": "cover.jpg"}]
+        transfer = {"downloadDir": str(self.dir), "percentDone": 1, "files": files, "errorString": ""}
+        with mock.patch.object(audiobooks, "books", return_value=transfer):
+            plan = audiobooks.plan("a" * 40)
+            self.assertEqual([round(t["duration"]) for t in plan["tracks"]], [20, 30])
+            transfer["percentDone"] = 0.4
+            with self.assertRaisesRegex(api.YotoError, "40%"):
+                audiobooks.plan("a" * 40)
+            transfer["percentDone"] = 1
+            files[0]["bytesCompleted"] = 0
+            with self.assertRaisesRegex(api.YotoError, "Incomplete"):
+                audiobooks.plan("a" * 40)
+            files[0]["name"] = "../outside.mp3"
+            with self.assertRaisesRegex(api.YotoError, "invalid"):
+                audiobooks.plan("a" * 40)
+
     def test_files_to_playlist(self):
         plan = sources.files([self.song, self.other])
         self.assertEqual(len(plan["tracks"]), 2)

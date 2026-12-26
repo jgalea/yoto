@@ -47,3 +47,13 @@ The sign-in is kept in the macOS Keychain (service `yoto-tool`). Before an edit 
 
 `tests/run.sh` runs against a stand-in for Yoto's servers. `tests/demo.py 8791` runs the app against it.
 
+## audiobooks
+
+With the `books` CLI on your PATH and Transmission running locally, search by title or author. Use recordings you have permission to download.
+
+```bash
+yoto search --kind audio "Pride and Prejudice"
+yoto download 1
+```
+
+Numbers refer to the latest audiobook search for 30 minutes. The download prints a preview command with a permanent transfer ID. Run it once the audio finishes downloading. Remove `--dry-run` to add the playlist. Keep the transfer in Transmission until import finishes.
