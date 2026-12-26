@@ -100,16 +100,21 @@ def own(data):
         count = getattr(image, "n_frames", 1)
         if count > 300:
             raise api.YotoError("That GIF has too many frames. Use one with 300 or fewer.")
+        if image.width * image.height * count > 200_000_000:
+            raise api.YotoError("That GIF is too big. Use a smaller one.")
         if count > 1 and image.format == "GIF" and image.size == (16, 16):
             return data
         frames, times, loop = [], [], image.info.get("loop")
         for frame in ImageSequence.Iterator(image):
             times.append(frame.info.get("duration") or 100)
             frame = frame.convert("RGBA")
+            # Shrunk before it's centred, so a long thin picture never becomes a huge square.
             size = max(frame.size)
-            square = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-            square.paste(frame, ((size - frame.width) // 2, (size - frame.height) // 2))
-            frames.append(square.resize((16, 16), Image.Resampling.NEAREST if size % 16 == 0 and size <= 128 else Image.Resampling.LANCZOS))
+            width, height = (max(1, round(side * 16 / size)) for side in frame.size)
+            frame = frame.resize((width, height), Image.Resampling.NEAREST if size % 16 == 0 and size <= 128 else Image.Resampling.LANCZOS)
+            square = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+            square.paste(frame, ((16 - width) // 2, (16 - height) // 2))
+            frames.append(square)
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise api.YotoError("That isn't a picture this can read. PNG, JPEG, GIF and WebP work.") from None
     if len(frames) > 1:

@@ -293,6 +293,19 @@ else: shutil.copy({str(tools / 'a.m4a')!r}, sys.argv[sys.argv.index("-o") + 1].r
         self.assertTrue(all(m["url"].startswith("data:image/gif") for m in made))
         self.assertRegex(server.post("/api/icon", {"data": base64.b64encode(picture("PNG", (40, 40))).decode()})["mediaId"], r"^[\w-]{43}$")
 
+    def test_long_thin_picture_stays_small(self):
+        out = io.BytesIO()
+        Image.new("RGB", (4000, 2), "red").save(out, "PNG")
+        with mock.patch.object(icons.Image, "new", wraps=Image.new) as made:
+            icon = Image.open(io.BytesIO(icons.own(out.getvalue())))
+        self.assertEqual((icon.size, {c.args[1] for c in made.call_args_list}), ((16, 16), {(16, 16)}))
+        self.assertEqual([icon.getpixel((8, y))[3] for y in (0, 7, 15)], [0, 255, 0])
+        shots = [Image.new("P", (2000, 2000), i) for i in range(60)]
+        out = io.BytesIO()
+        shots[0].save(out, "GIF", save_all=True, append_images=shots[1:], duration=100)
+        with self.assertRaisesRegex(api.YotoError, "too big"):
+            icons.own(out.getvalue())
+
     def test_splitting_choices(self):
         book = tone(self.dir / "gaps.mp3", 30, 3, 30, 1, 40)
         ends = lambda how, times=None: [round(t["end"]) for t in sources.files([book], how, times)["tracks"]]
