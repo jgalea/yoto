@@ -166,6 +166,10 @@ input[type=range]:disabled { opacity: 0.45; cursor: not-allowed; }
 .yoto .label a::after { content: ""; position: absolute; inset: 0; z-index: 2; }
 .yoto .label a:focus-visible { outline-color: transparent; }
 .yoto:has(a:focus-visible) { outline: 2px solid var(--yolk); outline-offset: 4px; }
+/* Art already in a card's shape fills the card, with the name on a band below */
+.yoto .cover.tall { flex: 1; min-block-size: 0; aspect-ratio: auto; }
+.yoto .cover.tall + .label { flex: none; padding-block: 0.7rem 0.75rem; }
+.yoto .cover.tall img { object-position: 50% 35%; }
 .yoto .label span { font-size: 0.9375rem; font-weight: 550; }
 .deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: 1.5rem; }
 .deck.few { grid-template-columns: repeat(4, minmax(0, 15.5rem)); }
@@ -552,6 +556,7 @@ function cover(title, src, plain) {
     let tries = 0
     img.onload = () => {
       img.classList.add('in')
+      if (plain && img.naturalHeight > img.naturalWidth * 1.3) img.parentElement.classList.add('tall')
       if (src.startsWith('/art?') && img.naturalWidth <= 200 && tries++ < 6) setTimeout(() => { if (img.isConnected) img.src = `${src}&try=${tries}` }, 4000)
     }
     img.onerror = () => img.remove(); img.src = src

@@ -222,7 +222,7 @@ def _draw(identifier, kept):
             picture = next((f for f in _pictures(listing) if int(f.get("size", 0)) < 15_000_000), None)
             out = io.BytesIO()
             if picture:
-                image = Image.open(io.BytesIO(fetch(f"https://archive.org/download/{identifier}/{urllib.parse.quote(picture['name'])}"))).convert("RGB")
+                image = Image.open(io.BytesIO(fetch(f"https://archive.org/download/{identifier}/{urllib.parse.quote(picture['name'])}")), formats=("JPEG",)).convert("RGB")
                 image.thumbnail((640, 640))
                 image.save(out, "JPEG", quality=86)
             store.write_atomic(kept, out.getvalue())

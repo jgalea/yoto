@@ -9,10 +9,11 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps, ImageStat
 
 from . import api, audio, icons, sources, store
 
+CARD_FACE = (638, 1011)
 CARD_TRACKS = 100
 CARD_BYTES = 500_000_000
 TRACK_BYTES = 95_000_000
@@ -22,6 +23,22 @@ JOBS = {}
 
 class Cancelled(Exception):
     pass
+
+
+def card_face(image):
+    """Yoto crops covers to the shape of a card, so a wider picture goes on whole, with its edge colours filling the rest."""
+    if image.width / image.height <= 0.72:
+        return image
+    art = ImageOps.contain(image, CARD_FACE)
+    top, inset = (CARD_FACE[1] - art.height) * 2 // 5, max(1, art.height // 40)
+
+    def edge(y):
+        return tuple(ImageStat.Stat(art.crop((0, y, art.width, y + inset))).median)
+
+    card = Image.new("RGB", CARD_FACE, edge(inset))
+    card.paste(edge(art.height - 2 * inset), (0, top, *CARD_FACE))
+    card.paste(art, (0, top))
+    return card
 
 
 def split_cards(items, tracks=CARD_TRACKS, size=CARD_BYTES):
@@ -211,6 +228,7 @@ class Job:
             else:
                 data = sources.fetch(source)
             image = Image.open(io.BytesIO(data)).convert("RGB")
+            image = card_face(image)
             image.thumbnail((1200, 1200))
             out = io.BytesIO()
             image.save(out, "JPEG", quality=90)

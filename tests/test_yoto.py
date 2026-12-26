@@ -502,6 +502,16 @@ else: shutil.copy({str(tools / 'a.m4a')!r}, sys.argv[sys.argv.index("-o") + 1].r
         self.assertEqual(run("volume", 30).returncode, 0)
         self.assertEqual(json.loads(FAKE.log[-1][2]), {"volume": 30})
 
+    def test_cover_fits_the_card(self):
+        square = Image.new("RGB", (500, 500), "red")
+        square.paste((0, 0, 255), (100, 100, 400, 400))
+        card = jobs.card_face(square)
+        self.assertEqual(card.size, jobs.CARD_FACE)
+        top = (1011 - 638) * 2 // 5
+        self.assertEqual([card.getpixel(p) for p in ((5, 5), (5, top + 5), (319, top + 319), (5, 1005))], [(255, 0, 0)] * 2 + [(0, 0, 255), (255, 0, 0)])
+        tall = Image.new("RGB", (638, 1011))
+        self.assertIs(jobs.card_face(tall), tall)
+
     def test_book_covers_and_shelves(self):
         big = io.BytesIO()
         Image.new("RGB", (900, 900), "red").save(big, "JPEG")
