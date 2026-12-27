@@ -1,7 +1,7 @@
 <h1 align="center">Yoto</h1>
 
 <p align="center">
-  <a href="#install"><img alt="Docs" src="https://img.shields.io/badge/DOCS-SETUP-F5A623?style=for-the-badge"></a>
+  <a href="#install"><img alt="Docs" src="docs/setup.svg"></a>
   <a href="https://rebelcode.com"><img alt="Built by RebelCode" src="https://img.shields.io/badge/BUILT%20BY-REBELCODE-8A2BE2?style=for-the-badge"></a>
 </p>
 
