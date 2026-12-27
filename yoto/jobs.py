@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import re
@@ -18,6 +19,7 @@ CARD_TRACKS = 100
 CARD_BYTES = 500_000_000
 TRACK_BYTES = 95_000_000
 DOWNLOAD_HOSTS = ("archive.org",)
+DOWNLOADS = store.CACHE / "downloads"
 JOBS = {}
 
 
@@ -39,6 +41,10 @@ def card_face(image):
     card.paste(edge(art.height - 2 * inset), (0, top, *CARD_FACE))
     card.paste(art, (0, top))
     return card
+
+
+def downloaded(url):
+    return DOWNLOADS / f"{hashlib.sha256(url.encode()).hexdigest()}.mp3"
 
 
 def split_cards(items, tracks=CARD_TRACKS, size=CARD_BYTES):
@@ -102,6 +108,8 @@ class Job:
             self.save() if self.plan.get("export") else self.create()
             self.state = "done"
             shutil.rmtree(self.dir, ignore_errors=True)
+            for t in self.plan["tracks"]:
+                downloaded(t["src"]).unlink(missing_ok=True)
         except Cancelled:
             self.state = "cancelled"
         except Exception as e:
@@ -134,7 +142,7 @@ class Job:
         src = t["src"]
         if src.startswith("http"):
             step["state"] = "downloading"
-            src = self.download(src, self.dir / f"{n:03}-source.mp3")
+            src = self.download(src)
         step["state"] = "preparing"
         start, end = t.get("start") or 0, t.get("end") or audio.probe(src)["duration"]
         if self.plan.get("trim"):
@@ -166,13 +174,16 @@ class Job:
                                    "fileSize": media.get("fileSize") or path.stat().st_size}})
         return made[0] if len(made) == 1 else made
 
-    def download(self, url, dest):
+    def download(self, url):
+        """Kept by address until the send is done, so trying again never downloads twice."""
+        dest = downloaded(url)
         host = urllib.parse.urlsplit(url).hostname or ""
         if not any(host == h or host.endswith("." + h) for h in DOWNLOAD_HOSTS):
             raise api.YotoError("Audio can only be downloaded from the Internet Archive.")
         if dest.exists():
             return dest
-        part = dest.with_suffix(".part")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        part = dest.with_suffix(f".{self.id}")
         with sources.open_public(url, timeout=60) as r, open(part, "wb") as f:
             expected = int(r.headers.get("Content-Length") or 0)
             while chunk := r.read(1 << 18):

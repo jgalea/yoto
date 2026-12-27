@@ -454,6 +454,25 @@ else: shutil.copy({str(tools / 'a.m4a')!r}, sys.argv[sys.argv.index("-o") + 1].r
                 jobs.refresh_podcast(card["cardId"], keep)
             self.assertEqual(asked.call_args[0][1], want)
 
+    def test_new_try_reuses_the_download(self):
+        url = "https://archive.org/download/x/again.mp3"
+        plan = {"title": "Again", "tracks": [{"title": "One", "src": url}]}
+        opened = mock.MagicMock()
+        opened.__enter__.return_value = opened
+        opened.headers = {"Content-Length": str(self.song.stat().st_size)}
+        opened.read = self.song.open("rb").read
+        with mock.patch.object(sources, "open_public", return_value=opened) as reach:
+            with mock.patch.object(icons, "upload", side_effect=api.YotoError("no")):
+                self.assertEqual(finish(jobs.Job(plan)).state, "failed")
+            job = finish(jobs.Job(plan))
+            self.assertEqual((job.state, job.error, reach.call_count), ("done", None, 1))
+        self.assertFalse(jobs.downloaded(url).exists())
+
+    def test_icon_is_sent_bare(self):
+        self.assertEqual(len(api.upload_icon(icons.number(7), "number-7")), 43)
+        with self.assertRaisesRegex(api.YotoError, "binary image"):
+            api.upload_icon(b"--form" + icons.number(7), "number-7")
+
     def test_downloads_only_from_the_archive(self):
         job = jobs.Job({"title": "x", "tracks": [{"title": "t", "src": "http://169.254.169.254/x.mp3"}]})
         self.assertEqual(finish(job).state, "failed")

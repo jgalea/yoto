@@ -331,8 +331,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(port):
-    for old in UPLOADS.glob("*"):
+    for old in (*UPLOADS.glob("*"), *(store.CACHE / "jobs").glob("*")):
         if time.time() - old.stat().st_mtime > 2 * 86400:
             shutil.rmtree(old, ignore_errors=True)
+    for old in jobs.DOWNLOADS.glob("*"):
+        if time.time() - old.stat().st_mtime > 7 * 86400:
+            old.unlink(missing_ok=True)
     recordings.tidy()
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

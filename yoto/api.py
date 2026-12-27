@@ -273,17 +273,12 @@ def upload_cover(data, mime="image/jpeg"):
                 params={"autoconvert": "true", "coverType": "default"})["coverImage"]["mediaUrl"]
 
 
-def upload_icon(png, name):
-    if png[:4] == b"GIF8":
-        # Converting would drop the animation, so a GIF has to arrive at 16x16 already.
-        return call("POST", "/media/displayIcons/user/me/upload", raw=png, content_type="image/gif",
-                    params={"autoConvert": "false", "filename": name})["displayIcon"]["mediaId"]
-    boundary = secrets.token_hex(16)
-    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}.png"\r\n'
-            "Content-Type: image/png\r\n\r\n").encode() + png + f"\r\n--{boundary}--\r\n".encode()
-    return call("POST", "/media/displayIcons/user/me/upload", raw=body,
-                content_type=f"multipart/form-data; boundary={boundary}",
-                params={"autoConvert": "true", "filename": name})["displayIcon"]["mediaId"]
+def upload_icon(data, name):
+    """Yoto takes the bare picture. A form, as its guide shows, comes back as "A binary image file is required"."""
+    # Converting would drop an animation, so a GIF has to arrive at 16x16 already.
+    kind, convert = ("gif", "false") if data[:4] == b"GIF8" else ("png", "true")
+    return call("POST", "/media/displayIcons/user/me/upload", raw=data, content_type=f"image/{kind}",
+                params={"autoConvert": convert, "filename": name})["displayIcon"]["mediaId"]
 
 
 def public_icons():

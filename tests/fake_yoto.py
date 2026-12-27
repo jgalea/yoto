@@ -84,6 +84,8 @@ class Fake:
                         {"mediaId": "R" * 43, "title": "Rabbit", "publicTags": ["animal"], "url": f"{fake.url}/r.png"},
                         {"mediaId": "K" * 43, "title": "Kitten", "publicTags": ["cat", "animal"], "url": f"{fake.url}/k.png"}]})
                 if path == "/media/displayIcons/user/me/upload":
+                    if body[:8] != b"\x89PNG\r\n\x1a\n" and body[:4] != b"GIF8":
+                        return self.reply({"error": {"message": "A binary image file is required"}}, 400)
                     if q["autoConvert"] == "false" and (body[:4] != b"GIF8" or body[6:10] != b"\x10\x00\x10\x00"):
                         return self.reply({"error": {"message": "must be 16x16"}}, 400)
                     return self.reply({"displayIcon": {"mediaId": hashlib.sha256(body).hexdigest()[:43]}})
