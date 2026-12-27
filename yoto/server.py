@@ -7,11 +7,12 @@ import shutil
 import subprocess
 import time
 import urllib.parse
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import api, audio, audiobooks, icons, jobs, live, sources, store, youtube
+from . import api, audio, audiobooks, icons, jobs, live, recordings, sources, store, youtube
 
 PAGE = Path(__file__).parent / "web" / "index.html"
 UPLOADS = store.CACHE / "uploads"
@@ -27,7 +28,8 @@ def upload_folder(session):
 
 def inside_uploads(src):
     path = Path(src).resolve()
-    return path if path.is_relative_to(UPLOADS.resolve()) and path.is_file() else None
+    ours = any(path.is_relative_to(root.resolve()) for root in (UPLOADS, recordings.ROOT))
+    return path if ours and path.is_file() else None
 
 
 def check_plan(plan):
@@ -74,6 +76,12 @@ def get(path, q):
         return sources.search_books(text, q.get("language", "english"), int(q.get("page", 1)))
     if path == "/api/shelves":
         return sources.shelves()
+    if path == "/api/recordings":
+        return recordings.everything()
+    if path == "/api/recording":
+        return recordings.view(q["id"])
+    if path == "/api/recording/plan":
+        return recordings.plan(q["id"])
     if path == "/api/book":
         return sources.book(q["id"])
     if path == "/api/station":
@@ -108,6 +116,16 @@ def post(path, body):
     if path == "/api/logout":
         store.clear_tokens()
         return {}
+    if path == "/api/recording":
+        if not body.get("id"):
+            return recordings.create(body["title"], body.get("reader"), body.get("unit", "Page"))
+        cover = inside_uploads((body.get("cover") or "").removeprefix("embedded:")) if body.get("cover") else None
+        return recordings.change(body["id"], body, cover)
+    if path == "/api/recording/remove":
+        recordings.remove(body["id"])
+        return {}
+    if path == "/api/recording/restore":
+        return recordings.restore(body["id"])
     if path == "/api/files":
         folder = upload_folder(body["session"])
         plan = sources.files([f for n in body["names"] if (f := inside_uploads(folder / Path(n).name))])
@@ -248,6 +266,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/upload":
             q = dict(urllib.parse.parse_qsl(url.query))
             return self.answer(lambda: self.receive(q, length))
+        if url.path == "/record":
+            q = dict(urllib.parse.parse_qsl(url.query))
+            return self.answer(lambda: self.record(q, length))
         try:
             body = json.loads(self.rfile.read(length) or b"{}")
         except ValueError:
@@ -257,14 +278,26 @@ class Handler(BaseHTTPRequestHandler):
     def receive(self, q, length):
         folder = upload_folder(q["session"])
         folder.mkdir(parents=True, exist_ok=True)
-        with open(folder / Path(q["name"]).name, "wb") as f:
+        self.store(folder / Path(q["name"]).name, length)
+        return {"path": str(folder / Path(q["name"]).name)}
+
+    def record(self, q, length):
+        self.close_connection = True
+        raw = recordings.folder(q["id"]) / f"{uuid.uuid4().hex}.part"
+        try:
+            self.store(raw, length)
+            return recordings.add(q["id"], raw, q.get("replace"))
+        finally:
+            raw.unlink(missing_ok=True)
+
+    def store(self, path, length):
+        with open(path, "wb") as f:
             while length:
                 chunk = self.rfile.read(min(length, 1 << 20))
                 if not chunk:
                     raise api.YotoError("The file didn't arrive whole. Try again.")
                 f.write(chunk)
                 length -= len(chunk)
-        return {"path": str(folder / Path(q["name"]).name)}
 
     def audio(self, src):
         path = inside_uploads(src)
@@ -301,4 +334,5 @@ def serve(port):
     for old in UPLOADS.glob("*"):
         if time.time() - old.stat().st_mtime > 2 * 86400:
             shutil.rmtree(old, ignore_errors=True)
+    recordings.tidy()
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

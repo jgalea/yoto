@@ -24,7 +24,7 @@ from fake_yoto import Fake  # noqa: E402
 
 FAKE = Fake()
 os.environ |= {"YOTO_API": FAKE.url, "YOTO_LOGIN": FAKE.url, "YOTO_BROKER": ""}
-from yoto import api, audio, cli, icons, jobs, server, sources, store, youtube  # noqa: E402
+from yoto import api, audio, cli, icons, jobs, recordings, server, sources, store, youtube  # noqa: E402
 
 
 def sign_in():
@@ -75,6 +75,57 @@ class Tests(unittest.TestCase):
         big = {"access_token": "x" * 2500, "refresh_token": "y" * 200, "expires_at": 1.5}
         store.save_tokens(big)
         self.assertEqual(store.load_tokens(), big)
+
+    def take(self, volume, *pattern):
+        """A take the way a browser sends it: Opus in WebM, with no length written in it."""
+        path = self.dir / f"take-{time.time_ns()}.webm"
+        tone(self.dir / "take.wav", *pattern)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(self.dir / "take.wav"), "-af", f"volume={volume}dB", "-c:a", "libopus", str(path)], check=True)
+        return path
+
+    def test_take_is_cleaned(self):
+        for volume in (-26, 0):
+            raw = self.take(volume, 0.05, 1.5, 4, 2, 0.05)
+            length = audio.voice(raw, self.dir / "clean.m4a")
+            self.assertAlmostEqual(length, 4.7, delta=0.3)
+            self.assertAlmostEqual(audio.loudness(self.dir / "clean.m4a"), -18, delta=1.5)
+        with self.assertRaisesRegex(audio.AudioError, "Nothing could be heard"):
+            audio.voice(self.take(-90, 3), self.dir / "silent.m4a")
+
+    def test_read_aloud(self):
+        book = server.post("/api/recording", {"title": "Tiger", "reader": "Dad"})
+        key = book["id"]
+        for seconds in (3, 4, 5):
+            book = recordings.add(key, self.take(0, seconds))
+        self.assertEqual([p["title"] for p in book["pages"]], ["Page 1", "Page 2", "Page 3"])
+        first, second, third = book["pages"]
+        again = recordings.add(key, self.take(0, 6), second["take"])
+        self.assertEqual([again["pages"][i]["take"] == p["take"] for i, p in enumerate(book["pages"])], [True, False, True])
+        with self.assertRaises(audio.AudioError):
+            recordings.add(key, self.take(-90, 3))
+        self.assertEqual(len(recordings.view(key)["pages"]), 3)
+
+        order = [third["take"], first["take"]]
+        self.assertEqual([p["take"] for p in server.post("/api/recording", {"id": key, "pages": [{"take": t} for t in order]})["pages"]], order)
+        with self.assertRaises(api.YotoError):
+            server.post("/api/recording", {"id": key, "pages": [{"take": "../../secret"}]})
+
+        plan = server.check_plan(server.get("/api/recording/plan", {"id": key}))
+        self.assertGreater(plan["tracks"][0]["duration"], third["duration"] + 2)
+        self.assertAlmostEqual(plan["tracks"][1]["duration"], first["duration"], delta=0.1)
+        with mock.patch("yoto.icons.suggest", side_effect=AssertionError("pages show their numbers")):
+            job = finish(jobs.Job(plan))
+        self.assertEqual((job.state, job.error), ("done", None))
+        card = next(iter(FAKE.cards.values()))
+        self.assertEqual([c["title"] for c in card["content"]["chapters"]], ["Page 1", "Page 2"])
+        self.assertEqual(card["metadata"]["author"], "Read by Dad")
+
+        server.post("/api/recording/remove", {"id": key})
+        self.assertNotIn(key, [b["id"] for b in recordings.everything()])
+        self.assertEqual(len(server.post("/api/recording/restore", {"id": key})["pages"]), 2)
+        for bad in ("../uploads", "", "f" * 12):
+            with self.assertRaises(api.YotoError):
+                recordings.view(bad)
 
     def test_login_flow(self):
         store.clear_tokens()

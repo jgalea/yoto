@@ -223,6 +223,20 @@ button.pix { cursor: pointer; }
 .tube .button { background: var(--ink); color: var(--text); }
 .tube :focus-visible { outline-color: var(--ink); }
 
+/* Record */
+.stage .names { margin-block-end: 0.25rem; }
+.booth { min-block-size: 27rem; }
+.booth.live { background: var(--rail); min-block-size: calc(100svh - 10.5rem); }
+.booth.live .buttons .button { flex: 1 1 auto; }
+.booth.live .buttons .main { flex-basis: 100%; }
+.byline { display: flex; align-items: center; color: var(--muted); font-size: 1.0625rem; white-space: nowrap; }
+.names .byline input { margin: 0; inline-size: 100%; padding-inline: 0.35rem; }
+.booth .buttons .main { min-inline-size: 12rem; }
+.level { block-size: 1.5rem; background: linear-gradient(to right, var(--yolk) var(--at, 0%), var(--well) var(--at, 0%)); mask: repeating-linear-gradient(to right, #000 0 0.5rem, transparent 0.5rem 0.75rem); }
+.time { font: 650 3.5rem/1 var(--display); }
+.track.page { grid-template-columns: auto 1fr auto auto; }
+.track.page > .pix { grid-column: 1; grid-row: auto; }
+
 /* Player */
 .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; padding: clamp(1.25rem, 3vw, 2.5rem); border-radius: 1.75rem; background: var(--raised); }
 .stage .mini { inline-size: min(100%, 23rem); block-size: auto; margin-inline: auto; }
@@ -300,7 +314,7 @@ dialog form { display: grid; gap: 1.1rem; }
   .foot { position: absolute; inset-block-start: 0.85rem; inset-inline-end: 0.75rem; }
   .device { display: none; }
   nav { position: fixed; inset: auto 0 0; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.25rem; margin: 0; padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom)); background: var(--rail); border-block-start: 1px solid var(--line); z-index: 3; }
-  nav a { flex-direction: column; justify-content: center; gap: 0.2rem; min-block-size: 3.4rem; padding: 0.3rem; font-size: 0.875rem; line-height: 1.1; }
+  nav a { flex-direction: column; justify-content: center; gap: 0.2rem; min-block-size: 3.4rem; padding: 0.3rem 0; font-size: 0.875rem; white-space: nowrap; line-height: 1.1; }
   main { margin-inline-start: 0; padding-block: 1.5rem 9rem; }
   :root { scroll-padding-block-end: 6rem; }
   #tray { inset-block-end: calc(5rem + env(safe-area-inset-bottom)); }
@@ -334,7 +348,16 @@ dialog form { display: grid; gap: 1.1rem; }
   .track .meta { grid-column: 3; padding-inline-start: 0.55rem; }
   .track .move { grid-column: 4; }
   .search .button, .search .language { flex: 1 1 7rem; }
+  .booth, .booth.live { min-block-size: 0; }
+  .booth.live .mini { inline-size: 8rem; }
+  .booth .buttons .button { flex: 1 1 auto; }
+  .booth .buttons .main { flex-basis: 100%; }
+  .track.page { grid-template-columns: auto 1fr auto; }
+  .track.page > input { grid-column: 2; }
+  .track.page .meta { grid-column: 3; grid-row: 1; }
+  .track.page .move { grid-column: 1 / -1; grid-row: 2; justify-content: end; }
 }
+@media (pointer: coarse) { .keys { display: none; } }
 @media (width < 34rem) {
   .tonight { grid-template-columns: 1fr; }
   .tonight .cover { inline-size: 100%; aspect-ratio: 4 / 3; }
@@ -374,6 +397,7 @@ const SVG = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>', moon: '<path d="M20.500 14.300A8.800 8.800 0 0 1 9.700 3.500a8.800 8.800 0 1 0 10.800 10.800z"/>',
   quiet: '<path d="M11 5 6.500 9H3v6h3.500L11 19z"/>', loud: '<path d="M11 5 6.500 9H3v6h3.500L11 19zM15.500 9a4.200 4.200 0 0 1 0 6M18.500 6a8.500 8.500 0 0 1 0 12"/>',
   battery: '<rect x="2.500" y="7" width="16" height="10" rx="2.500"/><path d="M21.500 10.500v3"/>', picture: '<rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="9" cy="10" r="1.500"/><path d="m20.500 15.500-4.500-4.500-8.500 8.500"/>',
+  record: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>', again: '<path d="M4.500 5v4.500H9M4.900 9.500a7.800 7.800 0 1 1-.6 4.500"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', online: '<path d="M5 12.500a10 10 0 0 1 14 0M8.300 16a5.200 5.200 0 0 1 7.400 0M12 19.500h.01"/>', offline: '<path d="M4 4l16 16M8.300 16a5.200 5.200 0 0 1 7.400 0M12 19.500h.01M5 12.500a10 10 0 0 1 4.500-2.600M14.500 9.900a10 10 0 0 1 4.500 2.600"/>',
 }
 function icon(name) {
@@ -404,10 +428,10 @@ function toast(text, action, run) {
 }
 
 // Address and pages
-const NAV = [['find', 'Find'], ['files', 'My files'], ['library', 'Library'], ['player', 'Player']]
+const NAV = [['find', 'Find'], ['files', 'My files'], ['record', 'Record'], ['library', 'Library'], ['player', 'Player']]
 const query = () => Object.fromEntries(new URLSearchParams(location.search))
 let dirty = false, visit = 0
-const leaveOk = () => !dirty || confirmLeave()
+const leaveOk = () => reading ? (toast(`Finish reading this ${reading.unit} first.`), false) : !dirty || confirmLeave()
 function confirmLeave() { toast('Save or undo your changes first.', 'Discard', () => { dirty = false; render() }); return false }
 function go(params, replace) {
   const url = '/?' + new URLSearchParams(params)
@@ -417,12 +441,12 @@ function go(params, replace) {
   render()
 }
 const link = params => ({ href: '/?' + new URLSearchParams(params), onclick: e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(params) } })
-addEventListener('popstate', () => { dirty = false; render() })
-addEventListener('beforeunload', e => { if (dirty) e.preventDefault() })
+addEventListener('popstate', () => { dirty = false; reading?.finish(); render() })
+addEventListener('beforeunload', e => { if (dirty || reading || takes.length) e.preventDefault() })
 
 async function render() {
   const q = query(), view = q.view || 'find', mine = ++visit
-  const tab = { plan: q.draft && !q.draft.startsWith('audio-') && q.draft !== 'radio' ? 'files' : 'find', playlist: 'library' }[view] || view
+  const tab = { plan: q.recording ? 'record' : q.draft && !q.draft.startsWith('audio-') && q.draft !== 'radio' ? 'files' : 'find', playlist: 'library' }[view] || view
   $('nav').replaceChildren(...NAV.map(([id, text]) => h('a', { ...link({ view: id }), 'aria-current': id === tab ? 'page' : null }, icon(id), text)))
   document.title = `${NAV.find(n => n[0] === tab)?.[1] || 'Yoto'} · Yoto`
   const slow = setTimeout(() => { if (mine === visit) main.replaceChildren(h('p.muted', { role: 'status' }, 'Loading')) }, 250)
@@ -452,7 +476,7 @@ function account() {
 const COLOURS = ['78% 0.13 35', '88% 0.14 92', '82% 0.14 142', '84% 0.09 185', '80% 0.1 235', '78% 0.1 300', '82% 0.1 355', '82% 0.13 62']
 const colour = text => { let n = 7; for (const c of text || '') n = (n * 31 + c.codePointAt(0)) >>> 0; return `--c:oklch(${COLOURS[n % COLOURS.length]})` }
 let drawn = 0
-function mini(card) {
+function mini(card, screen = '/icon.png') {
   const id = 'mini' + ++drawn, s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   s.setAttribute('viewBox', '0 0 260 236'); s.setAttribute('class', 'mini'); s.setAttribute('aria-hidden', 'true')
   s.innerHTML = `<clipPath id="${id}"><rect x="78" y="4" width="104" height="60" rx="9"/></clipPath>
@@ -461,7 +485,7 @@ function mini(card) {
     <path d="M12 104h12M12 116h12M12 128h12M12 140h12M236 104h12M236 116h12M236 128h12M236 140h12" stroke="oklch(58% 0.17 36)" stroke-width="3" stroke-linecap="round"/>
     <rect x="28" y="34" width="204" height="198" rx="40" fill="oklch(95.5% 0.014 90)"/><path d="M28 176v16a40 40 0 0 0 40 40h124a40 40 0 0 0 40-40v-16a40 40 0 0 1-40 40H68a40 40 0 0 1-40-40z" fill="oklch(87% 0.022 85)"/>
     <rect x="68" y="34" width="124" height="9" rx="4.500" fill="oklch(40% 0.03 270)"/>
-    <rect x="70" y="70" width="120" height="120" rx="20" fill="oklch(14% 0.02 270)"/><image href="/icon.png" x="80" y="80" width="100" height="100" style="image-rendering:pixelated"/>`
+    <rect x="70" y="70" width="120" height="120" rx="20" fill="oklch(14% 0.02 270)"/><image href="${screen}" x="80" y="80" width="100" height="100" style="image-rendering:pixelated"/>`
   if (card?.cover) s.querySelector('image').setAttribute('href', card.cover)
   return s
 }
@@ -566,6 +590,37 @@ function cover(title, src, plain) {
 const pixel = (src, instead) => { const img = h('img', { alt: '', src, onerror: () => img.replaceWith(instead) }); return img }
 const numbered = n => pixel(`/pixel/${n}.png`, String(n))
 const coverUrl = c => c?.startsWith('embedded:') ? '/cover?src=' + encodeURIComponent(c.slice(9)) : c
+
+// Reading aloud. Takes are saved one at a time and in order, wherever in the app you are.
+let reading = null
+const takes = []
+let saving = false, stuck = null, booth = () => {}
+async function saveTakes() {
+  if (saving) return
+  saving = true; stuck = null
+  while (takes.length && !stuck) {
+    const t = takes[0]
+    booth()
+    try {
+      const r = await fetch('/record?' + new URLSearchParams({ id: t.book, ...(t.replace ? { replace: t.replace } : {}) }), { method: 'POST', headers: { 'X-Yoto': '1' }, body: t.sound })
+      const got = await r.json()
+      if (r.status === 400) toast(`${t.name} wasn't saved. ${got.error}`)
+      else if (!r.ok) throw new Error(got.error)
+      takes.shift()
+      booth(r.ok && got)
+    } catch (e) { stuck = e instanceof TypeError ? "The Yoto app isn't running. Open it again, then retry." : e.message }
+  }
+  saving = false
+  booth()
+}
+async function openMic() {
+  const chosen = localStorage.mic
+  try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: true, ...(chosen ? { deviceId: { exact: chosen } } : {}) } }) }
+  catch (e) {
+    if (chosen && e.name !== 'NotAllowedError') { delete localStorage.mic; return openMic() }
+    throw new Error(e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this page in your browser, and for the browser in System Settings, Privacy & Security, Microphone.' : 'No microphone was found.')
+  }
+}
 
 // Drafts survive a reload
 const drafts = {
@@ -705,11 +760,11 @@ const PAGES = {
   },
 
   async plan(q, show, current) {
-    const key = q.book || q.feed || q.draft
+    const key = q.book || q.feed || q.draft || q.recording && 'read-' + q.recording
     let plan = drafts.get(key)
     if (!plan) {
       if (q.draft) { show(h('div.empty', {}, h('h1', {}, 'Nothing here yet'), h('p.muted', {}, q.draft === 'radio' ? 'Add a station or two first.' : 'Choose your files again to carry on.'), h('button.button', { onclick: () => go(q.draft === 'radio' ? { view: 'find', kind: 'radio' } : { view: 'files' }) }, 'Go back'))); return }
-      plan = await api(q.book ? 'book?' + new URLSearchParams({ id: q.book }) : 'podcast?' + new URLSearchParams({ feed: q.feed, limit: 100 }))
+      plan = await api(q.recording ? 'recording/plan?' + new URLSearchParams({ id: q.recording }) : q.book ? 'book?' + new URLSearchParams({ id: q.book }) : 'podcast?' + new URLSearchParams({ feed: q.feed, limit: 100 }))
       if (q.feed) plan.tracks.forEach((t, i) => { t.off = i >= 20 })
     }
     if (!current()) return
@@ -779,6 +834,7 @@ const PAGES = {
         if (!r.ok) throw new Error(got.error)
         if (!(await fetch(coverUrl('embedded:' + got.path))).ok) throw new Error(`${f.name} isn't a picture this can read.`)
         plan.cover = 'embedded:' + got.path; delete plan.thumb; save()
+        if (q.recording) await api('recording', { id: q.recording, cover: plan.cover })
         paint()
       } catch (e) { toast(e.message) }
     })
@@ -813,6 +869,25 @@ const PAGES = {
       plan.suggested = true
       draw()
     }
+  },
+
+  async record(q, show, current) {
+    if (q.id) return recorder(q.id, show, current)
+    const books = await api('recordings')
+    if (!current()) return
+    const name = h('input', { autocomplete: 'off', required: true, maxLength: 130 }), reader = h('input', { value: localStorage.reader || '', autocomplete: 'off', maxLength: 80 })
+    let unit = 'Page'
+    const kinds = h('div.tabs', { role: 'group', 'aria-label': 'Kind of book' }, [['Page', 'Picture book'], ['Chapter', 'Chapter book']].map(([k, text]) => h('button', { type: 'button', 'aria-pressed': String(k === unit), onclick: e => { unit = k; for (const b of kinds.children) b.setAttribute('aria-pressed', String(b === e.target)) } }, text)))
+    const form = h('form', { style: 'display:grid;gap:1.25rem;justify-items:start', onsubmit: async e => {
+      e.preventDefault()
+      localStorage.reader = reader.value.trim()
+      try { go({ view: 'record', id: (await api('recording', { title: name.value, reader: reader.value, unit })).id }) } catch (x) { toast(x.message) }
+    } }, h('label.field', { style: 'inline-size:100%' }, h('span', {}, 'Book'), name), h('label.field', { style: 'inline-size:100%' }, h('span', {}, 'Read by'), reader), kinds, h('button.button.main.big', {}, 'Continue'))
+    const list = h('div.deck' + (books.length < 4 ? '.few' : ''), {}, books.map(b => {
+      const el = h('article.yoto', { style: colour(b.title) }, cover(b.title, coverUrl(b.cover), true), h('div.label', {}, h('a', link({ view: 'record', id: b.id }), b.title), h('span.num', {}, [count(b.pages.length, b.unit.toLowerCase()), b.duration && clock(b.duration)].filter(Boolean).join(', '))))
+      return el
+    }))
+    show(h('h1', {}, 'Read a book aloud'), h('section.stage', {}, h('div', {}, mini(null, '/pixel/1.png')), form), books.length > 0 && h('section', {}, h('h2', { style: 'margin-block-end:1.1rem' }, 'Your recordings'), list))
   },
 
   async library(q, show, current) {
@@ -951,6 +1026,127 @@ const PAGES = {
   },
 }
 
+async function recorder(id, show, current) {
+  let book = await api('recording?' + new URLSearchParams({ id }))
+  if (!current()) return
+  let stream = null, sound = null, ears = null, now = null, mics = []
+  const unit = () => book.unit.toLowerCase(), waiting = () => takes.filter(t => t.book === id)
+  const stage = h('section.stage.booth'), rest = h('div', { style: 'display:grid;gap:1.75rem' })
+  const change = async (more, undo) => { try { book = await api('recording', { id, ...more }); draw(); undo?.() } catch (e) { toast(e.message); draw() } }
+  const order = () => book.pages.map(p => ({ take: p.take, title: p.own ? p.title : null }))
+
+  // One take: it starts before the last one stops, so nothing said between pages is lost.
+  const begin = (replace, follow) => {
+    const r = new MediaRecorder(stream, { audioBitsPerSecond: 128000 }), parts = [], at = follow || (replace ? book.pages.findIndex(p => p.take === replace) + 1 : book.pages.length + waiting().filter(t => !t.replace).length + 1)
+    const take = now = { r, replace, at, keep: true, heard: false, spent: 0, since: performance.now() }
+    r.ondataavailable = e => { if (e.data.size) parts.push(e.data) }
+    r.onstop = () => { if (take.keep && parts.length) { takes.push({ book: id, replace, name: `${book.unit} ${at}`, sound: new Blob(parts, { type: r.mimeType }) }); saveTakes() } }
+    r.start()
+  }
+  const elapsed = () => (now.spent + (now.r.state === 'recording' ? performance.now() - now.since : 0)) / 1000
+  const end = keep => { now.keep = keep; now.r.stop() }
+  const start = async replace => {
+    $('#player audio')?.pause()
+    try {
+      stream = await openMic()
+      if (!current()) { stop(); return }
+      sound = new AudioContext(); ears = sound.createAnalyser(); ears.fftSize = 2048
+      sound.createMediaStreamSource(stream).connect(ears)
+      stream.getAudioTracks()[0].onended = () => { if (reading) { finish(); toast('The microphone was unplugged. What you read up to then is saved.') } }
+      navigator.wakeLock?.request('screen').then(l => { if (reading) reading.awake = l; else l.release() }, () => {})
+      reading = { unit: unit(), finish }
+      begin(replace); drawStage(); tick()
+    } catch (e) { stop(); toast(e.message) }
+  }
+  const next = () => { if (elapsed() < 0.7) return; const old = now; begin(null, old.at + 1); old.r.stop(); drawStage() }
+  const restart = () => { const old = now; old.keep = false; begin(old.replace, old.at); old.r.stop(); drawStage() }
+  const pause = () => {
+    if (now.r.state === 'recording') { now.spent += performance.now() - now.since; now.r.pause() } else { now.since = performance.now(); now.r.resume() }
+    drawStage()
+  }
+  const stop = () => { reading?.awake?.release(); reading = null; now = null; stream?.getTracks().forEach(t => { t.onended = null; t.stop() }); sound?.close(); stream = sound = null }
+  const finish = (keep = true) => { if (!now) return; end(keep); stop(); draw() }
+
+  const timer = h('span.time.num', { role: 'timer' }), level = h('div.level', { 'aria-hidden': 'true' }), hint = h('p.muted', { role: 'status' })
+  const tick = () => {
+    if (!now || !reading) return
+    const wave = new Float32Array(ears.fftSize)
+    ears.getFloatTimeDomainData(wave)
+    const db = 10 * Math.log10(wave.reduce((s, x) => s + x * x, 0) / wave.length + 1e-9)
+    if (db > -52) now.heard = true
+    const on = now.r.state === 'recording'
+    level.style.setProperty('--at', on ? Math.max(0, Math.min(100, (db + 60) * 2.2)) + '%' : '0%')
+    timer.textContent = clock(elapsed())
+    const text = !on ? 'Paused' : !now.heard && elapsed() > 5 ? 'No sound is coming in. Check which microphone is chosen.' : ''
+    if (hint.textContent !== text) hint.textContent = text
+    setTimeout(tick, 80)
+  }
+  const drawStage = () => {
+    if (!current()) return
+    const n = now ? now.at : book.pages.length + waiting().filter(t => !t.replace).length + 1
+    stage.classList.toggle('live', !!now)
+    rest.hidden = !!now; heading.hidden = !!now
+    const player = h('div', {}, mini(null, `/pixel/${n}.png`))
+    if (now) {
+      const main = h('button.button.main.big', { 'data-space': '', onclick: () => now.replace ? finish() : next() }, now.replace ? `Save this ${unit()}` : `Next ${unit()}`)
+      const paused = now.r.state === 'paused'
+      if (paused) main.disabled = true
+      stage.replaceChildren(player, h('div', {}, h('h1', { 'aria-live': 'polite' }, `Reading ${unit()} ${n}`), timer, level, hint,
+        h('div.buttons', {}, main, h('button.button.big', { onclick: pause }, icon(paused ? 'record' : 'pause'), paused ? 'Carry on' : 'Pause'), h('button.button.big', { onclick: restart }, icon('again'), 'Start again'),
+          now.replace ? h('button.button.big', { onclick: () => finish(false) }, 'Keep the old one') : h('button.button.big', { onclick: () => finish() }, icon('stop'), 'Finish')),
+        !now.replace && !paused && h('p.muted.keys', {}, `Press space to turn the ${unit()}.`)))
+      ;(paused ? stage.querySelector('.buttons').children[1] : main).focus({ preventScroll: true })
+      return
+    }
+    const mic = mics.length > 1 && h('label.field', { style: 'inline-size:100%' }, h('span', {}, 'Microphone'), h('select', { onchange: e => { if (e.target.value) localStorage.mic = e.target.value; else delete localStorage.mic } }, h('option', { value: '' }, "This Mac's default"), mics.map(m => h('option', { value: m.deviceId, selected: m.deviceId === localStorage.mic }, m.label))))
+    stage.replaceChildren(player, h('div', { style: 'justify-items:start' }, h('h2', {}, `${book.unit} ${n} is next`),
+      h('p.muted', {}, book.unit === 'Page' ? "Read a page, press space, read the next one. The Mini shows each page's number." : 'Read a chapter, press space, read the next one.'), mic,
+      h('div.buttons', {}, h('button.button.main.big', { onclick: () => start() }, icon('record'), `Read ${unit()} ${n}`), files, h('button.button.big', { onclick: () => files.click() }, 'Add audio files'))))
+  }
+  const files = chooser({ accept: 'audio/*,.m4a,.mp3,.ogg,.opus,.wav,.aac,.flac', multiple: true, 'aria-label': 'Audio files' }, found => {
+    found.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).forEach(f => takes.push({ book: id, name: f.name, sound: f }))
+    saveTakes(); draw()
+  })
+  const heading = h('div.names', {}, bigName(book.title, 130, title => change({ title })),
+    h('label.byline', {}, 'Read by', h('input', { value: book.reader, placeholder: 'Mum, Dad, Grandma', maxLength: 80, onchange: e => { localStorage.reader = e.target.value.trim(); change({ reader: e.target.value }) } })))
+  const drawRest = () => {
+    const left = waiting().length, pages = book.pages
+    const move = (i, d) => { const o = order(); o.splice(i + d, 0, o.splice(i, 1)[0]); change({ pages: o }) }
+    const drop = i => { const was = order(), name = pages[i].title; change({ pages: was.filter((_, x) => x !== i) }, () => toast(`${name} removed.`, 'Undo', () => change({ pages: was }))) }
+    const rename = (i, text) => { const o = order(); o[i].title = text.trim() || null; change({ pages: o }) }
+    const busy = left > 0
+    rest.replaceChildren(
+      busy && h('div.note.row-head', { role: 'status' }, h('span', {}, stuck ? `${count(left, unit())} not saved yet. ${stuck}` : `Saving ${count(left, unit())}`), stuck && h('button.button', { onclick: saveTakes }, 'Try again')) || '',
+      h('div.options', {}, h('label.field', {}, h('span', {}, 'Kind of book'), h('select', { onchange: e => change({ unit: e.target.value, turn: e.target.value === 'Page' }) }, [['Page', 'Picture book, page by page'], ['Chapter', 'Chapter book']].map(([k, v]) => h('option', { value: k, selected: k === book.unit }, v)))),
+        h('label.check', {}, `Soft chime when it's time to turn the ${unit()}`, h('input.switch', { type: 'checkbox', checked: book.turn, onchange: e => change({ turn: e.target.checked }) }))),
+      pages.length ? h('section', {}, h('div.row-head', { style: 'padding-block-end:.75rem' }, h('div', {}, h('h2', {}, count(pages.length, unit())), h('p.muted.num', {}, clock(book.duration))),
+        h('button.button.main', { disabled: busy, onclick: () => { drafts.drop('read-' + id); go({ view: 'plan', recording: id }) } }, 'Make the playlist')),
+        h('ol', {}, pages.map((p, i) => h('li.track.page', {}, h('span.pix', {}, numbered(i + 1)),
+          h('input', { value: p.title, 'aria-label': `Name of ${unit()} ${i + 1}`, maxLength: 130, onchange: e => rename(i, e.target.value) }), h('span.meta.muted.small.num', {}, clock(p.duration)),
+          h('div.move', {}, h('button.icon-button.late', { 'aria-label': `Move ${p.title} up`, title: 'Move up', disabled: busy || !i, onclick: () => move(i, -1) }, icon('up')),
+            h('button.icon-button.late', { 'aria-label': `Move ${p.title} down`, title: 'Move down', disabled: busy || i === pages.length - 1, onclick: () => move(i, 1) }, icon('down')),
+            h('button.icon-button.solid', { 'aria-label': `Listen to ${p.title}`, title: 'Listen', onclick: () => listen(p) }, icon('play')),
+            h('button.icon-button', { 'aria-label': `Read ${p.title} again`, title: 'Read again', disabled: busy, onclick: () => { scrollTo(0, 0); start(p.take) } }, icon('record')),
+            h('button.icon-button', { 'aria-label': `Remove ${p.title}`, title: 'Remove', disabled: busy, onclick: () => drop(i) }, icon('x'))))))) : '',
+      h('div', {}, h('button.button.quiet.danger', { disabled: busy, onclick: async () => {
+        try { await api('recording/remove', { id }); go({ view: 'record' }); toast(`${book.title} removed.`, 'Undo', async () => { try { await api('recording/restore', { id }); go({ view: 'record', id }) } catch (e) { toast(e.message) } }) } catch (e) { toast(e.message) }
+      } }, 'Remove this recording')))
+  }
+  const draw = () => { if (current()) { drawStage(); drawRest() } }
+  booth = got => { if (!current()) return; if (got?.id === id) book = got; if (now) return; draw() }
+  document.addEventListener('keydown', function space(e) {
+    if (!current()) { document.removeEventListener('keydown', space); return }
+    if (e.key !== ' ' || e.repeat || !now || e.target.closest('button, input, textarea, select, dialog')) return
+    e.preventDefault(); stage.querySelector('[data-space]')?.click()
+  })
+  show(heading, stage, rest)
+  draw()
+  if (navigator.mediaDevices) {
+    const look = async () => { mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.label && !['default', 'communications'].includes(d.deviceId)); if (current() && !now) drawStage() }
+    look().catch(() => {})
+    navigator.mediaDevices.ondevicechange = () => look().catch(() => {})
+  }
+}
 async function playOn(card) {
   try {
     const players = await api('players')

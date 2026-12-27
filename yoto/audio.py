@@ -237,6 +237,59 @@ def cut(src, dest_base, start, end, small=False, bitrate=64, channels=1):
     return dest
 
 
+def loudness(path):
+    """How loud a recording is over its whole length, in LUFS. Around -70 means there is nothing in it."""
+    r = run("ffmpeg", "-hide_banner", "-nostats", *only(path), "-vn", "-af", "highpass=f=70,ebur128", "-f", "null", "-")
+    found = re.findall(r"\bI:\s+(-?[\d.]+|-inf|nan) LUFS", r.stderr)
+    if r.returncode or not found:
+        raise AudioError("That recording couldn't be read. Record it again.")
+    return float(found[-1]) if found[-1] not in ("-inf", "nan") else -70.0
+
+
+def spoken(path, duration):
+    """Where the reading starts and stops, with a breath either side. The tap that starts or ends a take isn't reading."""
+    marks = [0.0, *(t for pause in silences(path) for t in pause), duration]
+    loud = [(a, b) for a, b in zip(marks[::2], marks[1::2]) if b - a > 0.02]
+    if len(loud) > 1 and loud[0][0] < 0.5 and loud[0][1] - loud[0][0] < 0.2:
+        loud.pop(0)
+    if len(loud) > 1 and duration - loud[-1][1] < 0.5 and loud[-1][1] - loud[-1][0] < 0.2:
+        loud.pop()
+    if not loud:
+        return 0.0, duration
+    return max(0.0, loud[0][0] - 0.25), min(duration, loud[-1][1] + 0.45)
+
+
+def voice(raw, dest):
+    """Turn one take into a track: an even volume from page to page, and no dead air at the ends."""
+    level = loudness(raw)
+    if level < -55:
+        raise AudioError("Nothing could be heard. Check which microphone is chosen, then read it again.")
+    with tempfile.TemporaryDirectory() as tmp:
+        even = f"{tmp}/even.wav"
+        run("ffmpeg", "-v", "error", "-y", *only(raw), "-vn", "-ac", 1, "-ar", 44100,
+            "-af", f"highpass=f=70,volume={min(32, -18 - level):.1f}dB,alimiter=limit=0.84:level=disabled", even)
+        begin, end = spoken(even, probe(even)["duration"])
+        length = end - begin
+        fades = f"afade=in:d=0.05,afade=out:st={max(0, length - 0.15):.3f}:d=0.15"
+        r = run("ffmpeg", "-v", "error", "-y", "-ss", f"{begin:.3f}", "-t", f"{length:.3f}", "-i", even,
+                "-af", fades, "-c:a", "aac", "-b:a", "96k", dest)
+    if r.returncode:
+        raise AudioError("That recording couldn't be saved. Record it again.")
+    return probe(dest)["duration"]
+
+
+def add_turn(src, dest):
+    """Two soft notes after a page, then time to turn it, so a child can follow in the paper book."""
+    note = lambda hz, at: f"0.1*sin(2*PI*{hz}*(t-{at}))*exp(-5*(t-{at}))*gte(t,{at})"
+    part = Path(f"{dest}.part.m4a")
+    r = run("ffmpeg", "-v", "error", "-y", *only(src), "-f", "lavfi", "-i",
+            f"aevalsrc='{note(784, 0.3)}+{note(1175, 0.5)}':s=44100:c=mono:d=2.6",
+            "-filter_complex", "[0:a:0][1:a]concat=n=2:v=0:a=1", "-c:a", "aac", "-b:a", "96k", part)
+    if r.returncode:
+        raise AudioError("The page-turn sound couldn't be added.")
+    part.replace(dest)
+
+
 def cover(path):
     r = subprocess.run(["ffmpeg", "-v", "error", *only(path), "-an", "-frames:v", "1", "-c:v", "mjpeg",
                         "-f", "image2pipe", "-"], capture_output=True, stdin=subprocess.DEVNULL)

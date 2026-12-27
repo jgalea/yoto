@@ -215,7 +215,8 @@ class Job:
     def icon(self, n, t):
         if t.get("icon"):
             return t["icon"]
-        match = icons.suggest(t["title"])
+        # A recorded book shows the number of the page being read.
+        match = None if self.plan.get("kind") == "recording" else icons.suggest(t["title"])
         return match["mediaId"] if match else icons.upload(icons.number(n + 1), f"number-{n + 1}")
 
     def cover(self):
