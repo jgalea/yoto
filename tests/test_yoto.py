@@ -163,6 +163,32 @@ class Tests(unittest.TestCase):
         with self.assertRaises(api.SignInNeeded):
             api.playlists()
 
+    def test_web_audiobook(self):
+        key = "a" * 40
+        body = {"id": key}
+        size = self.song.stat().st_size
+        info = {"percentDone": 1, "errorString": "", "downloadDir": str(self.dir),
+                "files": [{"name": self.song.name, "length": size, "bytesCompleted": size}]}
+        with mock.patch("yoto.audiobooks.books") as books:
+            with self.assertRaises(api.YotoError):
+                server.post("/api/audiobooks/preview", body)
+            with self.assertRaises(api.YotoError):
+                server.post("/api/audiobooks/search", {"query": "-h"})
+            books.assert_not_called()
+            books.return_value = {"label": "Recording", "hash": key}
+            server.post("/api/audiobooks/download", body)
+            books.assert_called_once_with("audio-get", "hash:" + key, web=True)
+            self.assertEqual(server.get("/api/audiobooks", {}), {key: "Recording"})
+            books.return_value = info
+            self.assertTrue(server.post("/api/audiobooks/status", body)["ready"])
+            plan = server.post("/api/audiobooks/preview", body)
+            self.assertEqual(len(plan["tracks"]), 1)
+            staged = server.inside_uploads(plan["tracks"][0]["src"])
+            self.assertNotEqual(staged, self.song)
+            self.assertEqual(staged.read_bytes(), self.song.read_bytes())
+            server.post("/api/audiobooks/hide", body)
+            self.assertEqual(server.get("/api/audiobooks", {}), {})
+
     def test_audiobook_transfer(self):
         from yoto import audiobooks
         def entry(path):
@@ -177,6 +203,12 @@ class Tests(unittest.TestCase):
             with self.assertRaisesRegex(api.YotoError, "40%"):
                 audiobooks.plan("a" * 40)
             transfer["percentDone"] = 1
+            link = self.dir / "alias.mp3"
+            link.symlink_to(self.song)
+            files[0] = entry(link)
+            with self.assertRaisesRegex(api.YotoError, "invalid"):
+                audiobooks.plan("a" * 40)
+            files[0] = entry(self.song)
             files[0]["bytesCompleted"] = 0
             with self.assertRaisesRegex(api.YotoError, "Incomplete"):
                 audiobooks.plan("a" * 40)
@@ -286,7 +318,7 @@ class Tests(unittest.TestCase):
         with self.assertRaises(api.YotoError):
             api.set_shortcut("dev1", "day", "once", "zzzzz")
 
-    def test_youtube_takes_only_reusable_videos(self):
+    def test_youtube_accepts_any_channel_and_license(self):
         tools = Path(TMP.name) / "bin"
         tools.mkdir(exist_ok=True)
         about = {"title": "A story", "channel": "Reader", "channel_id": "UCreader", "duration": 3, "license": None}
@@ -304,16 +336,14 @@ else: shutil.copy({str(tools / 'a.m4a')!r}, sys.argv[sys.argv.index("-o") + 1].r
             def ask(**more):
                 (tools / "about.json").write_text(json.dumps(about | more))
                 return youtube.plan(link, folder)
-            with self.assertRaisesRegex(api.YotoError, "isn't marked for reuse"):
-                ask()
-            self.assertFalse(folder.exists())
-            made = ask(license="Creative Commons Attribution license (reuse allowed)")
-            self.assertEqual((made["title"], made["author"], len(made["tracks"])), ("A story", "Reader", 1))
-            server.check_plan(made)
-            self.assertEqual(youtube.add_channel("https://www.youtube.com/@reader"), "Reader")
-            self.assertEqual(ask()["title"], "A story")
-            with self.assertRaisesRegex(api.YotoError, "isn't marked for reuse"):
-                ask(channel_id="UCother")
+            for metadata in ({}, {"license": "Standard YouTube License", "channel_id": "UCother"},
+                             {"license": "Creative Commons Attribution license (reuse allowed)"}):
+                made = ask(**metadata)
+                self.assertEqual((made["title"], made["author"], len(made["tracks"])), ("A story", "Reader", 1))
+                server.check_plan(made)
+            for metadata in ({"is_live": True}, {"duration": 18001}, {"duration": None}):
+                with self.assertRaisesRegex(api.YotoError, "Only finished"):
+                    ask(**metadata)
         for bad in ("https://example.com/watch?v=abcdefghijk", "https://youtube.com.evil.example/watch?v=abcdefghijk", "--exec=x", "https://www.youtube.com/watch?v=short"):
             self.assertIsNone(youtube.video_id(bad))
         self.assertEqual(youtube.video_id("https://www.youtube.com/watch?list=a&v=abcdefghijk&t=3"), "abcdefghijk")

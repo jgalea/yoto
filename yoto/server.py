@@ -74,6 +74,8 @@ def get(path, q):
         if kind == "radio":
             return sources.search_radio(text or "kids")
         return sources.search_books(text, q.get("language", "english"), int(q.get("page", 1)))
+    if path == "/api/audiobooks":
+        return audiobooks.downloads()
     if path == "/api/shelves":
         return sources.shelves()
     if path == "/api/recordings":
@@ -116,6 +118,23 @@ def post(path, body):
     if path == "/api/logout":
         store.clear_tokens()
         return {}
+    if path == "/api/audiobooks/search":
+        return audiobooks.search(body["query"].strip(), web=True)
+    if path == "/api/audiobooks/download":
+        return audiobooks.queue(body["id"])
+    if path in ("/api/audiobooks/status", "/api/audiobooks/preview", "/api/audiobooks/hide"):
+        key = body["id"]
+        items = audiobooks.downloads()
+        if key not in items:
+            raise api.YotoError("Choose a download from Audiobooks.")
+        if path.endswith("/hide"):
+            audiobooks.remember(key)
+            return {}
+        if path.endswith("/preview"):
+            return check_plan(audiobooks.plan(key, UPLOADS))
+        info = audiobooks.transfer_info(key)
+        return {"progress": info["percentDone"], "ready": info["percentDone"] == 1 and bool(info["files"]),
+                "error": info["errorString"]}
     if path == "/api/recording":
         if not body.get("id"):
             return recordings.create(body["title"], body.get("reader"), body.get("unit", "Page"))

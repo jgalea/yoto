@@ -1,9 +1,9 @@
-"""Audio from YouTube videos that may be reused: Creative Commons ones, and those on your own channel."""
+"""Import audio from finished YouTube videos."""
 import json
 import re
 import subprocess
 
-from . import sources, store
+from . import sources
 from .api import YotoError
 
 LINK = re.compile(r"^(?:https?://)?(?:www\.|m\.|music\.)?(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|live/|embed/)|youtu\.be/)([\w-]{11})(?![\w-])")
@@ -33,26 +33,12 @@ def _about(url, *args):
     return json.loads(_run("--skip-download", "-J", *args, "--", url, timeout=60))
 
 
-def add_channel(url):
-    if not re.match(r"https://(?:www\.)?youtube\.com/(?:@|channel/)", url):
-        raise YotoError("Give your channel's address, for example https://www.youtube.com/@name")
-    found = _about(url, "--flat-playlist", "--playlist-end", "1")
-    if not found.get("channel_id"):
-        raise YotoError("That isn't a YouTube channel.")
-    mine = store.config().get("youtube_channels") or []
-    store.save_config(youtube_channels=sorted({*mine, found["channel_id"]}))
-    return found.get("channel") or found["channel_id"]
-
-
 def plan(url, folder):
     video = video_id(url)
     if not video:
         raise YotoError("That isn't a link to a YouTube video.")
     address = f"https://www.youtube.com/watch?v={video}"
     about = _about(address)
-    licence = about.get("license") or ""
-    if not licence.startswith("Creative Commons") and about.get("channel_id") not in (store.config().get("youtube_channels") or []):
-        raise YotoError(f"\u201c{about['title']}\u201d isn't marked for reuse. Creative Commons videos and ones on your own channel can be added.")
     if about.get("is_live") or not 0 < (about.get("duration") or 0) <= LONGEST:
         raise YotoError("Only finished videos of up to 5 hours can be added.")
     folder.mkdir(parents=True, exist_ok=True)

@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f1638">
 <title>Yoto</title>
-<link rel="icon" href="/icon.png">
+<link rel="icon" href="/icon.png?v=2">
 <link rel="preload" href="/fonts/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -62,7 +62,7 @@ button, a, label { touch-action: manipulation; }
 /* Frame */
 .rail { position: fixed; inset-block: 0; inset-inline-start: 0; inline-size: var(--rail-size); display: flex; flex-direction: column; gap: 2rem; padding: 1.5rem 0.875rem 1rem; background: var(--rail); z-index: 3; }
 .brand { display: flex; align-items: center; gap: 0.7rem; padding-inline: 0.625rem; font: 700 1.375rem/1 var(--display); text-decoration: none; color: inherit; }
-.brand img { inline-size: 2.25rem; block-size: 2.25rem; border-radius: 0.6rem; image-rendering: pixelated; }
+.brand img { inline-size: 2.25rem; block-size: 2.25rem; }
 nav { display: grid; gap: 0.25rem; margin-block-end: auto; }
 nav a { display: flex; align-items: center; gap: 0.75rem; min-block-size: 2.75rem; padding-inline: 0.75rem; border-radius: 0.7rem; color: var(--muted); font-weight: 550; text-decoration: none; }
 nav svg { inline-size: 1.35rem; block-size: 1.35rem; }
@@ -153,10 +153,14 @@ input[type=range]:disabled { opacity: 0.45; cursor: not-allowed; }
 .tonight :focus-visible { outline-color: var(--ink); }
 
 .cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
+.audio-list { display: grid; gap: .75rem; overflow-wrap: anywhere; }
+.audio-list:not(:empty) + .audio-list { margin-block-start: 1.5rem; }
 .card { position: relative; display: flex; gap: 0.9rem; align-items: center; padding: 0.75rem; border-radius: 1.1rem; background: var(--raised); }
 .card > .cover { inline-size: 4rem; flex: none; border-radius: 0.6rem; }
 .card .body { flex: 1; display: grid; gap: 0.1rem; line-height: 1.35; }
 .card .body strong { font-weight: 600; }
+.recording { flex-wrap: wrap; }
+.card.recording .body { flex: 1 1 17rem; }
 
 /* Yoto cards: the real thing's shape, 54 by 86 */
 .yoto { position: relative; display: flex; flex-direction: column; aspect-ratio: 54 / 86; min-block-size: 0; border-radius: 1.1rem; overflow: clip; background: var(--c); color: var(--ink); box-shadow: 0 2px 5px oklch(10% 0.04 270 / 35%); }
@@ -366,7 +370,7 @@ dialog form { display: grid; gap: 1.1rem; }
 </head>
 <body>
 <header class="rail">
-  <a class="brand" href="/"><img src="/icon.png" alt="">Yoto</a>
+  <a class="brand" href="/"><img src="/icon.png?v=2" alt="">Yoto</a>
   <nav aria-label="Main"></nav>
   <div class="foot"><a id="device" class="device" href="/?view=player" hidden></a><button class="button quiet" id="account" hidden></button></div>
 </header>
@@ -640,6 +644,7 @@ const SPLITS = { '': 'As it came', whole: 'One track', 'minutes:5': 'About 5 min
 const LANGS = { english: 'English', spanish: 'Spanish', portuguese: 'Portuguese', russian: 'Russian', italian: 'Italian', french: 'French', german: 'German', any: 'Any language' }
 const KINDS = {
   books: ['Books', 'Free audiobooks', 'Title or author', 'Popular with children'],
+  audio: ['Audiobooks', 'Audiobook downloads', 'Title or author'],
   podcasts: ['Podcasts', 'Podcasts', 'Show name or feed address', 'Stories for kids'],
   radio: ['Radio', 'Radio stations', 'Station name or address', 'Kids stations'],
 }
@@ -672,6 +677,99 @@ async function bookshelves(results, current) {
     ...shelves.map(s => shelfRow(s.title, s.items.filter(i => i !== pick))))
   results.firstChild.style.marginBlockEnd = '2.5rem'
 }
+async function audiobookShelf(query, results, current) {
+  const transfers = h('div.audio-list'), matches = h('div.audio-list')
+  results.replaceChildren(transfers, matches)
+  const saved = await api('audiobooks')
+  const rows = new Map()
+  function track(id, title) {
+    const status = h('span.muted.small', { role: 'status' }, 'Checking Transmission')
+    const action = h('button.button.main', { hidden: true })
+    const hide = h('button.button', { title: 'Hide here and keep in Transmission', onclick: async () => {
+      try {
+        await api('audiobooks/hide', { id })
+        drafts.drop('audio-' + id)
+        row.remove()
+        rows.delete(id)
+        if (!rows.size) transfers.replaceChildren()
+        refresh()
+      } catch (e) { toast(e.message) }
+    } }, 'Hide')
+    const row = h('div.card.recording', {}, h('div.body', {}, h('strong', {}, title), status), h('div.buttons', {}, action, hide))
+    if (!rows.size) transfers.append(h('h2', {}, 'Downloads'))
+    transfers.firstElementChild.after(row)
+    rows.set(id, row)
+    async function poll() {
+      if (!current() || !row.isConnected) return
+      action.hidden = true
+      try {
+        const info = await api('audiobooks/status', { id })
+        if (!info.ready) {
+          if (info.error) throw new Error(info.error)
+          status.textContent = 'Downloading · ' + Math.floor(info.progress * 100) + '%'
+          setTimeout(poll, 5000)
+          return
+        }
+        status.textContent = 'Ready to review'
+        action.textContent = 'Preview tracks'
+        action.onclick = async () => {
+          action.disabled = hide.disabled = true
+          status.textContent = 'Preparing tracks…'
+          try {
+            const key = 'audio-' + id
+            if (!drafts.get(key)) drafts.set(key, await api('audiobooks/preview', { id }))
+            if (current()) go({ view: 'plan', draft: key })
+          } catch (e) { status.textContent = e.message }
+          finally { action.disabled = hide.disabled = false }
+        }
+      } catch (e) {
+        status.textContent = e.message
+        action.textContent = 'Retry'
+        action.onclick = poll
+      }
+      action.hidden = false
+    }
+    poll()
+  }
+  let items = []
+  function refresh() {
+    for (const { id, button } of items) {
+      button.disabled = rows.has(id)
+      button.textContent = button.disabled ? 'In downloads' : 'Download'
+    }
+  }
+  for (const [id, title] of Object.entries(saved)) track(id, title)
+  if (!query) {
+    matches.append(h('p.muted', {}, 'Search Knaben and The Pirate Bay by title or author. Downloads open in Transmission.'))
+    return
+  }
+  matches.append(h('p.muted', {}, 'Searching audiobook catalogs…'))
+  try {
+    const r = await api('audiobooks/search', { query })
+    if (!current()) return
+    matches.replaceChildren(h('h2', {}, r.items.length ? count(r.items.length, 'recording') + ' found' : 'No recordings found'))
+    if (!r.items.length) matches.append(h('p.muted', {}, 'Try the author’s name or a shorter title.'))
+    for (const error of r.errors) matches.append(h('p.muted', {}, error))
+    for (const item of r.items) {
+      const button = h('button.button', { onclick: async () => {
+        button.disabled = true
+        button.textContent = 'Queuing…'
+        try {
+          const added = await api('audiobooks/download', { id: item.id })
+          if (current()) {
+            track(added.id, added.title)
+            refresh()
+            rows.get(added.id).scrollIntoView({ block: 'nearest' })
+          }
+        } catch (e) { button.disabled = false; button.textContent = 'Download'; toast(e.message) }
+      } })
+      items.push({ id: item.id, button })
+      matches.append(h('div.card.recording', {}, h('div.body', {}, h('strong', {}, item.title),
+        h('span.muted.small', {}, [item.source, item.size, count(item.seeders, 'seed')].filter(Boolean).join(' · '))), button))
+    }
+    refresh()
+  } catch (e) { matches.replaceChildren(problem(e)) }
+}
 
 function bigName(value, limit, then, typing) {
   const box = h('textarea', { 'aria-label': 'Playlist name', rows: 1, maxLength: limit, spellcheck: false,
@@ -696,6 +794,7 @@ const PAGES = {
         kind === 'books' && h('div.language', {}, h('select', { 'aria-label': 'Language', onchange: e => { localStorage.language = e.target.value; set({ language: e.target.value }) } }, Object.entries(LANGS).map(([k, v]) => h('option', { value: k, selected: k === language }, v)))),
         h('button.button.main', {}, 'Search')),
       results)
+    if (kind === 'audio') return audiobookShelf(q.q, results, current)
     try { if (kind === 'books' && !q.q && language === 'english') return await bookshelves(results, current) } catch (e) { results.replaceChildren(problem(e)); return }
     let page = 1, seen = 0
     const list = h(kind === 'radio' ? 'ul.cards' : 'ul.covers')
@@ -756,7 +855,7 @@ const PAGES = {
       } catch (x) { said.textContent = x.message }
       get.disabled = false
     } }, h('label.field', {}, h('span', {}, 'YouTube link'), link), get, said)
-    show(h('h1', {}, 'My files'), h('div.ways', {}, zone, h('section.tube', { style: `--c:oklch(${COLOURS[0]})` }, h('div', {}, h('h2', {}, 'From YouTube'), h('p', {}, 'Videos marked Creative Commons, or on your own channel.')), h('div.telly', { 'aria-hidden': 'true' }, pixels(null, PLAY)), video)))
+    show(h('h1', {}, 'My files'), h('div.ways', {}, zone, h('section.tube', { style: `--c:oklch(${COLOURS[0]})` }, h('div', {}, h('h2', {}, 'From YouTube'), h('p', {}, 'Any finished video up to 5 hours long.')), h('div.telly', { 'aria-hidden': 'true' }, pixels(null, PLAY)), video)))
   },
 
   async plan(q, show, current) {

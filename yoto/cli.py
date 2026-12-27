@@ -82,7 +82,6 @@ def main(argv=None):
     add("serve", "run the app without opening it")
     add("setup", "save the client ID from dashboard.yoto.dev").add_argument("client_id")
     add("login", "sign in to Yoto")
-    add("my-channel", "allow videos from your own YouTube channel").add_argument("url")
     add("logout", "forget the sign-in")
     c = add("search", "find free audiobooks, podcasts or radio")
     c.add_argument("query", nargs="*")
@@ -184,8 +183,6 @@ def run(a):
         result = audiobooks.books("audio-get", str(a.number))
         source = "audio:" + result["hash"]
         show({"source": source, **result}, a.json, [result["label"], f"Preview when complete: yoto add {source} --dry-run"])
-    elif a.cmd == "my-channel":
-        print(f"Videos on {youtube.add_channel(a.url)} can be added now.")
     elif a.cmd == "search":
         q = " ".join(a.query)
         if a.kind != "books" and not q:

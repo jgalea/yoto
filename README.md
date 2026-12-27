@@ -6,7 +6,7 @@ Put audiobooks, podcasts and radio on Yoto Make Your Own cards, and manage the p
 - Your own files: an M4B splits at its chapter markers, a long MP3 at its pauses, a folder becomes one playlist. Or choose: one track, parts of a set length, silences of a set length, or a JSON file of chapter times
 - Save the chapters to a folder instead of sending them, one book or a whole shelf
 - Read a book aloud into the app: one track a page, the page's number on the player, and an optional chime when it's time to turn. Volume is evened out and dead air cut. Voice notes from someone else can be added as pages
-- YouTube videos marked Creative Commons, or on your own channel (`yoto my-channel <address>`); needs `yt-dlp`
+- Audio from finished YouTube videos up to 5 hours long (requires `yt-dlp`)
 - Podcasts and radio stations as streaming playlists, found by name or pasted as an address, with a refresh that keeps as many episodes as you want
 - Icons matched from Yoto's own set by track title, still or moving pixel numbers, or your own pictures and GIFs
 - Rename, reorder and delete playlists; set volume limits, night mode, sleep timer and what the right-hand button plays
