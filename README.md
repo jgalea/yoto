@@ -1,6 +1,13 @@
-# yoto
+<h1 align="center">Yoto</h1>
 
-Put audiobooks, podcasts and radio on Yoto Make Your Own cards, and manage the player, from the Mac.
+<p align="center">
+  <a href="#install"><img alt="Docs" src="https://img.shields.io/badge/DOCS-SETUP-F5A623?style=for-the-badge"></a>
+  <a href="https://rebelcode.com"><img alt="Built by RebelCode" src="https://img.shields.io/badge/BUILT%20BY-REBELCODE-8A2BE2?style=for-the-badge"></a>
+</p>
+
+<p align="center"><strong>Make Yoto playlists and control your player from a Mac.</strong></p>
+
+An unofficial local web app and command-line tool.
 
 - Free LibriVox audiobooks, with the spoken announcements at the start and end of each chapter cut off
 - Your own files: an M4B splits at its chapter markers, a long MP3 at its pauses, a folder becomes one playlist. Or choose: one track, parts of a set length, silences of a set length, or a JSON file of chapter times
@@ -17,6 +24,7 @@ Needs `uv`, `ffmpeg`, and `whisper-cli` with a ggml model for cutting announceme
 
 ```bash
 uv sync
+source .venv/bin/activate
 ```
 
 Create a Public Client at [dashboard.yoto.dev](https://dashboard.yoto.dev) with the callback `http://127.0.0.1:8787/callback` and these scopes ticked: `user:content:manage`, `family:library:view`, `family:devices:manage`, `family:devices:control` and `offline_access`. Yoto refuses the sign-in if one is missing. Then:
@@ -47,7 +55,7 @@ yoto shortcuts day once "Peter Rabbit"    # right-hand button, no card in
 
 `--json` before the command gives machine-readable output, and `yoto add --dry-run` shows what would be sent.
 
-Yoto has no way to link a card from a computer. Open the playlist in the Yoto phone app, tap Link to a card, and hold the card to the phone.
+To link a Make Your Own card, open the playlist in the Yoto phone app, tap **Link to a Card** and follow the prompts.
 
 The sign-in is kept in the macOS Keychain (service `yoto-tool`). Books read aloud are kept in `~/.config/yoto/recordings`, and a removed one stays there for 30 days. Before an edit or delete, the playlist's data is saved to `~/.config/yoto/backups`.
 
@@ -55,9 +63,9 @@ The sign-in is kept in the macOS Keychain (service `yoto-tool`). Books read alou
 
 `tests/run.sh` runs against a stand-in for Yoto's servers. `tests/demo.py 8791` runs the app against it.
 
-## audiobooks
+## Optional audiobook search
 
-With the `books` CLI on your PATH and Transmission running locally, search by title or author. Use recordings you have permission to download.
+This integration requires Transmission and a separate `books` executable on your PATH that supports `audio`, `audio-get` and `audio-files` with JSON output. Use recordings you have permission to download.
 
 ```bash
 yoto search --kind audio "Pride and Prejudice"

@@ -25,7 +25,7 @@ def books(*args, web=False):
     try:
         return json.loads(result.stdout)
     except ValueError:
-        raise YotoError("Unexpected response from The books CLI.") from None
+        raise YotoError("Unexpected response from the books CLI.") from None
 
 
 def search(query, web=False):
